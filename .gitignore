@@ -1,0 +1,27 @@
+# Godot 4
+.godot/
+export/
+android/
+
+# Configuración de exportación: puede contener rutas y credenciales de firma.
+# Si se versiona, usar una plantilla sin secretos.
+export_presets.cfg
+
+# Builds y paquetes
+*.apk
+*.aab
+*.pck
+*.zip
+
+# Herramientas locales
+.venv/
+__pycache__/
+*.pyc
+
+# Sistema
+Thumbs.db
+.DS_Store
+
+# Editores
+.vscode/
+.idea/

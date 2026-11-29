@@ -1,0 +1,7 @@
+# Normaliza los finales de línea en el repositorio.
+* text=auto eol=lf
+
+# Los scripts de Windows se quedan en CRLF.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf

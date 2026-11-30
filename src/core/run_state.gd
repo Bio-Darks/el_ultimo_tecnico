@@ -1,0 +1,279 @@
+class_name RunState
+extends RefCounted
+
+var day: int = 1
+var time_minutes: int = GameData.DAY_START_MINUTES
+var cash: int = GameData.START_CASH
+var reputation: int = GameData.START_REPUTATION
+var case_deck: Array[String] = []
+var queue: Array[String] = []
+var completed_cases: Array[String] = []
+var expired_cases: Array[String] = []
+var active_case: Dictionary = {}
+var owned_tools: Array[String] = []
+var event_history: Array[String] = []
+var flags: Dictionary = {}
+var rng_seed: int = 0
+var rng_state: int = 0
+var run_over: bool = false
+var victory: bool = false
+var day_closed: bool = false
+var pending_event_id: String = ""
+var end_reason: String = ""
+
+
+func start(seed: int, unlocked_tools: Array[String], case_ids: Array[String]) -> void:
+	day = 1
+	time_minutes = GameData.DAY_START_MINUTES
+	cash = GameData.START_CASH
+	reputation = GameData.START_REPUTATION
+	owned_tools = unlocked_tools.duplicate()
+	rng_seed = seed
+	rng_state = seed
+	case_deck = CaseSelector.shuffle_deck(case_ids, seed)
+	queue.clear()
+	completed_cases.clear()
+	expired_cases.clear()
+	active_case = {}
+	event_history.clear()
+	flags.clear()
+	run_over = false
+	victory = false
+	day_closed = false
+	pending_event_id = ""
+	end_reason = ""
+	draw_day_queue()
+
+
+func draw_day_queue() -> void:
+	var index := clampi(day - 1, 0, GameData.CASES_PER_DAY.size() - 1)
+	var count := int(GameData.CASES_PER_DAY[index])
+	queue.clear()
+	for _i in count:
+		if case_deck.is_empty():
+			break
+		queue.append(case_deck.pop_front())
+
+
+func advance_day() -> void:
+	day += 1
+	time_minutes = GameData.DAY_START_MINUTES + int(flags.get("next_day_time_penalty", 0))
+	flags.erase("next_day_time_penalty")
+	day_closed = false
+	pending_event_id = ""
+	draw_day_queue()
+
+
+func formatted_time() -> String:
+	var minutes := clampi(time_minutes, 0, 24 * 60 - 1)
+	var hours := int(minutes / 60)
+	var mins := minutes % 60
+	return "%02d:%02d" % [hours, mins]
+
+
+func is_open() -> bool:
+	return time_minutes < GameData.DAY_CLOSE_MINUTES
+
+
+func overtime_minutes() -> int:
+	return maxi(0, time_minutes - GameData.DAY_CLOSE_MINUTES)
+
+
+func advance_time(minutes: int) -> void:
+	time_minutes += maxi(0, minutes)
+
+
+func add_cash(amount: int) -> void:
+	cash += amount
+
+
+func add_reputation(amount: int) -> void:
+	reputation = clampi(reputation + amount, 0, 100)
+
+
+func can_afford(amount: int) -> bool:
+	return cash >= amount
+
+
+func has_active_case() -> bool:
+	return not active_case.is_empty()
+
+
+func active_case_id() -> String:
+	return str(active_case.get("case_id", ""))
+
+
+func start_case(case_id: String) -> void:
+	var tested: Array[String] = []
+	var clues: Array[String] = []
+	active_case = {
+		"case_id": case_id,
+		"tested": tested,
+		"clues": clues,
+		"diagnosis": "",
+		"diagnosis_correct": false,
+		"wrong_attempts": 0,
+		"part_quality": "",
+		"part_cost_paid": 0,
+		"part_name": "",
+		"part_reliability": 0.0,
+		"repair_score": -1.0,
+		"repair_done": false,
+		"repair_failed": false,
+		"repair_result": {},
+	}
+
+
+func has_test(test_id: String) -> bool:
+	for tested in active_case.get("tested", []):
+		if str(tested) == test_id:
+			return true
+	return false
+
+
+func add_test(test_id: String, clue: String) -> void:
+	var tested: Array = active_case.get("tested", [])
+	tested.append(test_id)
+	active_case["tested"] = tested
+	var clues: Array = active_case.get("clues", [])
+	clues.append(clue)
+	active_case["clues"] = clues
+
+
+func tested_tests() -> Array[String]:
+	return _to_string_array(active_case.get("tested", []))
+
+
+func clues() -> Array[String]:
+	return _to_string_array(active_case.get("clues", []))
+
+
+func set_diagnosis(fault_id: String, correct: bool) -> void:
+	active_case["diagnosis"] = fault_id
+	active_case["diagnosis_correct"] = correct
+	if not correct:
+		active_case["wrong_attempts"] = int(active_case.get("wrong_attempts", 0)) + 1
+
+
+func set_part(quality: String, cost_paid: int, part_name: String, reliability: float) -> void:
+	active_case["part_quality"] = quality
+	active_case["part_cost_paid"] = cost_paid
+	active_case["part_name"] = part_name
+	active_case["part_reliability"] = reliability
+
+
+func set_repair_result(score: float, result: Dictionary) -> void:
+	active_case["repair_score"] = score
+	active_case["repair_result"] = result
+	active_case["repair_done"] = bool(result.get("success", false))
+	active_case["repair_failed"] = not bool(result.get("success", false))
+	if not bool(result.get("success", false)):
+		active_case["part_quality"] = ""
+		active_case["part_cost_paid"] = 0
+		active_case["part_name"] = ""
+		active_case["part_reliability"] = 0.0
+
+
+func clear_active_case() -> void:
+	active_case = {}
+
+
+func complete_active_case() -> void:
+	var case_id := active_case_id()
+	if case_id != "":
+		completed_cases.append(case_id)
+		queue.erase(case_id)
+	active_case = {}
+
+
+func expire_active_case() -> void:
+	var case_id := active_case_id()
+	if case_id != "":
+		expired_cases.append(case_id)
+		queue.erase(case_id)
+	active_case = {}
+
+
+func to_dict() -> Dictionary:
+	return {
+		"schema_version": GameData.SCHEMA_VERSION,
+		"day": day,
+		"time_minutes": time_minutes,
+		"cash": cash,
+		"reputation": reputation,
+		"case_deck": case_deck.duplicate(),
+		"queue": queue.duplicate(),
+		"completed_cases": completed_cases.duplicate(),
+		"expired_cases": expired_cases.duplicate(),
+		"active_case": active_case.duplicate(true),
+		"owned_tools": owned_tools.duplicate(),
+		"event_history": event_history.duplicate(),
+		"flags": flags.duplicate(true),
+		"rng_seed": rng_seed,
+		"rng_state": rng_state,
+		"run_over": run_over,
+		"victory": victory,
+		"day_closed": day_closed,
+		"pending_event_id": pending_event_id,
+		"end_reason": end_reason,
+	}
+
+
+static func from_dict(data: Dictionary) -> RunState:
+	if data.is_empty():
+		return null
+	if int(data.get("schema_version", 0)) != GameData.SCHEMA_VERSION:
+		return null
+	var state := RunState.new()
+	state.day = maxi(1, int(data.get("day", 1)))
+	state.time_minutes = maxi(0, int(data.get("time_minutes", GameData.DAY_START_MINUTES)))
+	state.cash = int(data.get("cash", GameData.START_CASH))
+	state.reputation = clampi(int(data.get("reputation", GameData.START_REPUTATION)), 0, 100)
+	state.case_deck = _to_string_array(data.get("case_deck", []))
+	state.queue = _to_string_array(data.get("queue", []))
+	state.completed_cases = _to_string_array(data.get("completed_cases", []))
+	state.expired_cases = _to_string_array(data.get("expired_cases", []))
+	state.owned_tools = _to_string_array(data.get("owned_tools", []))
+	state.event_history = _to_string_array(data.get("event_history", []))
+	state.flags = (data.get("flags", {}) as Dictionary).duplicate(true)
+	state.rng_seed = int(data.get("rng_seed", 0))
+	state.rng_state = int(data.get("rng_state", 0))
+	state.run_over = bool(data.get("run_over", false))
+	state.victory = bool(data.get("victory", false))
+	state.day_closed = bool(data.get("day_closed", false))
+	state.pending_event_id = str(data.get("pending_event_id", ""))
+	state.end_reason = str(data.get("end_reason", ""))
+	state.active_case = _normalize_active_case(data.get("active_case", {}))
+	return state
+
+
+static func _normalize_active_case(value: Variant) -> Dictionary:
+	if not value is Dictionary:
+		return {}
+	var active: Dictionary = (value as Dictionary).duplicate(true)
+	if active.is_empty():
+		return active
+	active["case_id"] = str(active.get("case_id", ""))
+	active["tested"] = _to_string_array(active.get("tested", []))
+	active["clues"] = _to_string_array(active.get("clues", []))
+	active["diagnosis"] = str(active.get("diagnosis", ""))
+	active["diagnosis_correct"] = bool(active.get("diagnosis_correct", false))
+	active["wrong_attempts"] = int(active.get("wrong_attempts", 0))
+	active["part_quality"] = str(active.get("part_quality", ""))
+	active["part_cost_paid"] = int(active.get("part_cost_paid", 0))
+	active["part_name"] = str(active.get("part_name", ""))
+	active["part_reliability"] = float(active.get("part_reliability", 0.0))
+	active["repair_score"] = float(active.get("repair_score", -1.0))
+	active["repair_done"] = bool(active.get("repair_done", false))
+	active["repair_failed"] = bool(active.get("repair_failed", false))
+	if not active.get("repair_result", {}) is Dictionary:
+		active["repair_result"] = {}
+	return active
+
+
+static func _to_string_array(value: Variant) -> Array[String]:
+	var result: Array[String] = []
+	if value is Array:
+		for item in value:
+			result.append(str(item))
+	return result

@@ -12,6 +12,8 @@ export_presets.cfg
 *.aab
 *.pck
 *.zip
+reports/
+screenshots/
 
 # Herramientas locales
 .venv/

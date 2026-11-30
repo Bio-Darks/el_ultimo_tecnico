@@ -1,0 +1,45 @@
+class_name ContentDBTest
+extends GdUnitTestSuite
+
+var content: ContentDB
+
+
+func before_test() -> void:
+	content = ContentDB.new()
+
+
+func test_content_is_valid() -> void:
+	assert_array(content.validate()).is_empty()
+
+
+func test_expected_counts() -> void:
+	assert_array(content.all_cases()).has_size(8)
+	assert_array(content.all_events()).has_size(3)
+	assert_array(content.shop_tools()).has_size(3)
+
+
+func test_every_case_has_client_and_fault() -> void:
+	for case_model in content.all_cases():
+		assert_object(content.get_client(case_model.client_id)).is_not_null()
+		assert_object(content.get_fault(case_model.fault_id)).is_not_null()
+
+
+func test_every_fault_has_three_test_clues() -> void:
+	for case_model in content.all_cases():
+		var fault := content.get_fault(case_model.fault_id)
+		assert_object(fault).is_not_null()
+		assert_bool(fault.test_clues.has("visual")).is_true()
+		assert_bool(fault.test_clues.has("multimeter")).is_true()
+		assert_bool(fault.test_clues.has("swap")).is_true()
+
+
+func test_shop_excludes_meta_tool() -> void:
+	for tool in content.shop_tools():
+		assert_bool(tool.meta).is_false()
+	assert_object(content.get_tool("ultrasonic")).is_not_null()
+	assert_bool(content.get_tool("ultrasonic").meta).is_true()
+
+
+func test_cleaning_uses_standard_kit() -> void:
+	assert_object(content.get_part("cleaning", "standard")).is_not_null()
+	assert_array(content.get_part_options("cleaning")).has_size(1)

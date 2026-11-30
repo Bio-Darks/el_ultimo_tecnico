@@ -1,0 +1,7 @@
+# Configuración de gdtoolkit para El Último Técnico.
+# RunState y GameSession son fachadas cohesivas con una API pública amplia;
+# el límite por defecto de 20 no encaja con su responsabilidad.
+# Los scripts de humo encadenan comprobaciones con salidas tempranas.
+max-public-methods: 30
+max-line-length: 100
+max-returns: 16

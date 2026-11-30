@@ -1,6 +1,9 @@
 class_name Diagnosis
 extends RefCounted
 
+## Reglas de diagnóstico. Las pruebas devuelven datos crudos: esta clase no
+## decide la avería, solo organiza las lecturas y mide cuánta evidencia hay.
+
 const TEST_ORDER := ["visual", "multimeter", "swap"]
 
 
@@ -17,23 +20,43 @@ static func test_cash_cost(test_id: String) -> int:
 	return int(data.get("cash_cost", 0))
 
 
-static func clue_for(fault: FaultModel, test_id: String) -> String:
+static func test_data(fault: FaultModel, test_id: String) -> Dictionary:
 	if fault == null:
-		return "La prueba no aporta nada."
-	return str(fault.test_clues.get(test_id, "La prueba no aporta nada nuevo."))
+		return {}
+	var data: Dictionary = fault.test_data.get(test_id, {})
+	return data.duplicate(true)
+
+
+static func clue_for(fault: FaultModel, test_id: String) -> String:
+	var data := test_data(fault, test_id)
+	if data.is_empty():
+		return "La prueba no aporta nada nuevo."
+	return str(data.get("summary", "La prueba no aporta nada nuevo."))
+
+
+static func readings_for(fault: FaultModel, test_id: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for item in test_data(fault, test_id).get("readings", []):
+		if item is Dictionary:
+			result.append((item as Dictionary).duplicate(true))
+	return result
 
 
 static func confidence(tested: Array[String]) -> int:
+	if tested.has("swap"):
+		return 100
 	var value := 0
 	for test_id in tested:
 		match test_id:
 			"visual":
-				value += 25
+				value += 20
 			"multimeter":
-				value += 35
-			"swap":
-				value += 55
-	return clampi(value, 0, 95)
+				value += 40
+	return clampi(value, 0, 80)
+
+
+static func evidence_complete(tested: Array[String]) -> bool:
+	return tested.has("swap") or (tested.has("visual") and tested.has("multimeter"))
 
 
 static func is_correct(case_model: CaseModel, fault_id: String) -> bool:

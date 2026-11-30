@@ -1,5 +1,35 @@
 extends Node3D
 
+const MINIGAME_TITLES := {
+	"heat_pry": "DESPEGAR PANTALLA",
+	"screws_connector": "SOLTAR BATERÍA / PUERTO",
+	"cleaning": "LIMPIAR PLACA",
+}
+
+const MINIGAME_INSTRUCTIONS := {
+	"heat_pry":
+	(
+		"Mantén pulsada la junta para calentar y arrastra la púa hacia la derecha. "
+		+ "Si el calor sale del verde, suelta y deja enfriar."
+	),
+	"screws_connector":
+	(
+		"Toca los tornillos para girarlos. El rojo está atascado: mantén pulsado. "
+		+ "Cuando salgan todos, arrastra el conector hacia la derecha."
+	),
+	"cleaning":
+	(
+		"Arrastra el algodón por la placa. Limpia el óxido y evita el chip rojo: "
+		+ "si lo rascas, dañas el circuito."
+	),
+}
+
+const MINIGAME_TIMER_LIMITS := {
+	"heat_pry": 42.0,
+	"screws_connector": 40.0,
+	"cleaning": 42.0,
+}
+
 var _bench: BenchWorld
 var _camera: Camera3D
 var _ui_root: Control
@@ -9,6 +39,16 @@ var _toast_panel: PanelContainer
 var _toast_label: Label
 var _toast_tween: Tween
 var _current_screen: Control
+var _fx: FeedbackLayer
+var _minigame_hud: MinigameHud
+var _minigame_active := false
+var _minigame_using_3d := false
+var _minigame_node: Node = null
+var _ui_base_position := Vector2.ZERO
+var _ui_shake_tween: Tween
+var _focus_tween: Tween
+var _last_case_id := ""
+var _bench_handles_repair := false
 
 
 func _ready() -> void:
@@ -24,12 +64,26 @@ func _ready() -> void:
 	GameSession.menu_requested.connect(_show_menu)
 	GameSession.toast_requested.connect(_show_toast)
 	GameSession.minigame_requested.connect(_show_minigame)
+	GameSession.celebration.connect(_on_celebration)
+	GameSession.review_ready.connect(_on_review_ready)
 	_show_menu()
+	_fx.boot(0.7)
+
+
+func _process(_delta: float) -> void:
+	if not _minigame_active or not _minigame_using_3d:
+		return
+	if not is_instance_valid(_minigame_node):
+		return
+	if _minigame_node.has_method("get_status"):
+		_minigame_hud.update_status(_minigame_node.get_status())
 
 
 func _build_bench() -> void:
 	_bench = BenchWorld.new()
 	add_child(_bench)
+	if _bench.has_signal("minigame_finished"):
+		_bench.connect("minigame_finished", _on_minigame_finished)
 
 
 func _build_camera() -> void:
@@ -65,6 +119,7 @@ func _build_ui() -> void:
 	_ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui_root.theme = UiTheme.make_theme()
 	ui_layer.add_child(_ui_root)
+	_ui_base_position = _ui_root.position
 
 	_screen_host = Control.new()
 	_screen_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -78,6 +133,13 @@ func _build_ui() -> void:
 	_modal_host.mouse_filter = Control.MOUSE_FILTER_STOP
 	_ui_root.add_child(_modal_host)
 
+	_minigame_hud = MinigameHud.new()
+	_minigame_hud.z_index = 110
+	_minigame_hud.visible = false
+	_ui_root.add_child(_minigame_hud)
+
+	_build_fx()
+
 	_build_toast()
 
 	var crt_layer := CanvasLayer.new()
@@ -90,6 +152,12 @@ func _build_ui() -> void:
 	crt_material.shader = load("res://scenes/3d/shaders/crt_overlay.gdshader")
 	crt_rect.material = crt_material
 	crt_layer.add_child(crt_rect)
+
+
+func _build_fx() -> void:
+	_fx = FeedbackLayer.new()
+	_fx.z_index = 150
+	_ui_root.add_child(_fx)
 
 
 func _build_toast() -> void:
@@ -135,10 +203,34 @@ func _set_screen(screen: Control) -> void:
 	_current_screen = screen
 	_screen_host.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.visible = true
+	screen.modulate.a = 0.0
+	screen.scale = Vector2(0.992, 0.992)
+	screen.pivot_offset = get_viewport().get_visible_rect().size * 0.5
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(screen, "modulate:a", 1.0, 0.18)
+	tween.tween_property(screen, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(
+		Tween.EASE_OUT
+	)
 
 
 func _show_menu() -> void:
 	_sync_bench()
+	_last_case_id = ""
+	_cancel_focus_sequence()
+	_focus_bench()
+	_set_crt(
+		[
+			"TALLER 07 // TERMINAL",
+			"--------------------",
+			"REG 041  NOVA 7",
+			"ESTADO: EN ESPERA",
+			"CLIENTE --: --",
+			"PIEZA: --",
+			"--------------------",
+		]
+	)
 	var menu := MenuScreen.new()
 	menu.new_run_requested.connect(_on_new_run)
 	menu.continue_requested.connect(_on_continue_run)
@@ -158,12 +250,14 @@ func _on_game_started() -> void:
 	if GameSession.state == null:
 		return
 	_sync_bench()
+	_update_crt_for_state()
 	if _current_screen is GameScreen:
 		_current_screen.refresh()
-		return
-	var screen := GameScreen.new()
-	screen.exit_to_menu.connect(_on_exit_to_menu)
-	_set_screen(screen)
+	else:
+		var screen := GameScreen.new()
+		screen.exit_to_menu.connect(_on_exit_to_menu)
+		_set_screen(screen)
+	_focus_crt_then_bench()
 
 
 func _on_exit_to_menu() -> void:
@@ -172,9 +266,21 @@ func _on_exit_to_menu() -> void:
 
 func _on_day_ended() -> void:
 	_sync_bench()
+	_set_crt(
+		[
+			"CIERRE DE JORNADA",
+			"--------------------",
+			"DIA %d/%d COMPLETADO" % [GameSession.state.day, GameData.MAX_DAYS],
+			"CAJA $%d" % GameSession.state.cash,
+			"REPUTACION %d" % GameSession.state.reputation,
+			"PROPINAS $%d" % GameSession.state.tips_earned,
+			"--------------------",
+		]
+	)
 	var screen := DayEndScreen.new()
 	screen.continue_requested.connect(_on_continue_day)
 	_set_screen(screen)
+	_focus_crt()
 
 
 func _on_continue_day() -> void:
@@ -183,14 +289,26 @@ func _on_continue_day() -> void:
 
 func _on_run_ended() -> void:
 	_sync_bench()
+	_update_crt_for_state()
 	var screen := RunEndScreen.new()
 	screen.new_run_requested.connect(_on_new_run)
 	screen.menu_requested.connect(_show_menu)
 	_set_screen(screen)
+	_cancel_focus_sequence()
+	_focus_bench()
 
 
 func _on_state_changed() -> void:
 	_sync_bench()
+	_update_crt_for_state()
+	if GameSession.state != null:
+		var active_id := GameSession.state.active_case_id()
+		if active_id != _last_case_id:
+			_last_case_id = active_id
+			if active_id != "":
+				_focus_phone()
+			else:
+				_focus_bench()
 	if _current_screen == null or not is_instance_valid(_current_screen):
 		return
 	if _current_screen is GameScreen:
@@ -208,6 +326,113 @@ func _sync_bench() -> void:
 	_bench.set_case(GameSession.active_case_model(), GameSession.active_fault())
 
 
+func _update_crt_for_state() -> void:
+	var state := GameSession.state
+	if state == null:
+		return
+	var lines: Array[String] = []
+	if state.run_over:
+		lines = [
+			"TALLER 07 // TERMINAL",
+			"--------------------",
+			"FIN DE LA SEMANA",
+			"VICTORIA" if state.victory else "CIERRE FORZADO",
+			"CAJA $%d" % state.cash,
+			"REP %d" % state.reputation,
+			"--------------------",
+		]
+	elif state.day_closed:
+		lines = [
+			"TALLER 07 // TERMINAL",
+			"--------------------",
+			"JORNADA CERRADA",
+			"DIA %d/3" % state.day,
+			"CAJA $%d" % state.cash,
+			"PROPINAS $%d" % state.tips_earned,
+			"--------------------",
+		]
+	elif state.has_active_case():
+		var case_model := GameSession.active_case_model()
+		var client := GameSession.active_client()
+		var confidence := Diagnosis.confidence(state.tested_tests())
+		var status := "ESTADO: EN DIAGNOSTICO"
+		if bool(state.active_case.get("repair_done", false)):
+			status = "ESTADO: LISTO PARA ENTREGA"
+		elif bool(state.active_case.get("repair_failed", false)):
+			status = "ESTADO: REPARACION FALLIDA"
+		lines = [
+			"TICKET ABIERTO",
+			"--------------------",
+			"CLIENTE: %s" % _shorten("?" if client == null else client.name, 18).to_upper(),
+			"CASO: %s" % _shorten("" if case_model == null else case_model.title, 20).to_upper(),
+			status,
+			"PRUEBAS: %d/3  EVID: %d%%" % [state.tested_tests().size(), confidence],
+			"--------------------",
+		]
+	else:
+		lines = [
+			"TALLER 07 // TERMINAL",
+			"--------------------",
+			"DIA %d/%d  %s" % [state.day, GameData.MAX_DAYS, state.formatted_time()],
+			"CAJA $%d" % state.cash,
+			"ENCARGOS: %d" % state.queue.size(),
+			"RACHA x%d  PROPINAS $%d" % [state.streak, state.tips_earned],
+			"--------------------",
+		]
+	_set_crt(lines)
+
+
+func _shorten(text: String, max_length: int) -> String:
+	if text.length() <= max_length:
+		return text
+	return text.substr(0, maxi(1, max_length - 3)) + "..."
+
+
+func _set_crt(lines: Array[String]) -> void:
+	if _bench == null:
+		return
+	var crt: Variant = _bench.get("crt_display")
+	if crt == null or not is_instance_valid(crt):
+		return
+	var crt_node := crt as Node
+	if crt_node == null or not crt_node.has_method("set_terminal_lines"):
+		return
+	crt_node.call("set_terminal_lines", lines)
+
+
+func _focus_crt_then_bench() -> void:
+	if _focus_tween != null and _focus_tween.is_valid():
+		_focus_tween.kill()
+	if _bench != null and _bench.has_method("focus_crt"):
+		_bench.focus_crt(true)
+	_focus_tween = create_tween()
+	_focus_tween.tween_interval(0.65)
+	_focus_tween.tween_callback(_focus_bench)
+
+
+func _focus_crt() -> void:
+	_cancel_focus_sequence()
+	if _bench != null and _bench.has_method("focus_crt"):
+		_bench.focus_crt(true)
+
+
+func _focus_bench() -> void:
+	if _bench != null and _bench.has_method("focus_bench"):
+		_bench.focus_bench(true)
+
+
+func _focus_phone() -> void:
+	_cancel_focus_sequence()
+	if _bench != null and _bench.has_method("focus_phone"):
+		_bench.focus_phone(true)
+
+
+func _cancel_focus_sequence() -> void:
+	if _focus_tween != null and _focus_tween.is_valid():
+		_focus_tween.kill()
+	_focus_tween = null
+
+
 func _show_toast(message: String, kind: String) -> void:
 	var color := UiTheme.INK
 	if kind == "success":
@@ -220,19 +445,70 @@ func _show_toast(message: String, kind: String) -> void:
 	_toast_label.add_theme_color_override("font_color", color)
 	_toast_panel.visible = true
 	_toast_panel.modulate.a = 0.0
+	_toast_panel.scale = Vector2(0.96, 0.96)
+	_toast_panel.pivot_offset = Vector2(240, 20)
 	if _toast_tween != null:
 		_toast_tween.kill()
 	_toast_tween = create_tween()
+	_toast_tween.set_parallel(true)
 	_toast_tween.tween_property(_toast_panel, "modulate:a", 1.0, 0.14)
-	_toast_tween.tween_interval(2.4)
-	_toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.28)
-	_toast_tween.tween_callback(_toast_panel.hide)
+	_toast_tween.tween_property(_toast_panel, "scale", Vector2.ONE, 0.16)
+	_toast_tween.chain().tween_interval(2.4)
+	_toast_tween.chain().tween_property(_toast_panel, "modulate:a", 0.0, 0.28)
+	_toast_tween.chain().tween_callback(_toast_panel.hide)
 
 
 func _show_minigame(minigame_id: String, difficulty: float, tool_bonus: float) -> void:
 	if _toast_tween != null:
 		_toast_tween.kill()
 	_toast_panel.visible = false
+	_set_crt(
+		[
+			"REPARACION EN CURSO",
+			"--------------------",
+			str(MINIGAME_TITLES.get(minigame_id, "REPARACION")),
+			"NO FUERCES EL FLEX",
+			"TIEMPO LIMITE",
+			"SIGUE LAS MARCAS",
+			"--------------------",
+		]
+	)
+	if _start_3d_minigame(minigame_id, difficulty, tool_bonus):
+		return
+	_show_2d_minigame(minigame_id, difficulty, tool_bonus)
+
+
+func _start_3d_minigame(minigame_id: String, difficulty: float, tool_bonus: float) -> bool:
+	if _bench == null or not _bench.has_method("start_minigame"):
+		return false
+	if _current_screen != null:
+		_current_screen.visible = false
+	_cancel_focus_sequence()
+	var node: Node = _bench.start_minigame(minigame_id, difficulty, tool_bonus)
+	if node == null:
+		if _current_screen != null:
+			_current_screen.visible = true
+		return false
+	_minigame_node = node
+	_minigame_active = true
+	_minigame_using_3d = true
+	if node.has_signal("finished"):
+		var finished_callable := Callable(self, "_on_minigame_finished")
+		if not node.is_connected("finished", finished_callable):
+			node.connect("finished", finished_callable)
+	_minigame_hud.setup(
+		str(MINIGAME_TITLES.get(minigame_id, "REPARACIÓN")),
+		str(MINIGAME_INSTRUCTIONS.get(minigame_id, "")),
+		float(MINIGAME_TIMER_LIMITS.get(minigame_id, 42.0))
+	)
+	_minigame_hud.visible = true
+	Sfx.play("pop")
+	return true
+
+
+func _show_2d_minigame(minigame_id: String, difficulty: float, tool_bonus: float) -> void:
+	if _current_screen != null:
+		_current_screen.visible = false
 	_clear(_modal_host)
 	_modal_host.visible = true
 	var dim := ColorRect.new()
@@ -249,46 +525,165 @@ func _show_minigame(minigame_id: String, difficulty: float, tool_bonus: float) -
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
-	box.add_child(UiTheme.kicker("MINIJUEGO DE REPARACIÓN"))
-	var title := ""
-	var instructions := ""
+	box.add_child(UiTheme.kicker("MINIJUEGO DE REPARACIÓN · MODO COMPATIBILIDAD"))
+	box.add_child(UiTheme.title(str(MINIGAME_TITLES.get(minigame_id, "REPARACIÓN")), 26))
+	box.add_child(UiTheme.muted(str(MINIGAME_INSTRUCTIONS.get(minigame_id, ""))))
 	var game: RepairMinigame
 	match minigame_id:
 		"screws_connector":
-			title = "SOLTAR BATERÍA / PUERTO"
-			instructions = (
-				"Toca los tornillos para girarlos. El rojo está atascado: mantén pulsado. "
-				+ "Cuando salgan todos, arrastra el conector hacia la derecha."
-			)
 			game = ScrewsConnectorMinigame.new()
 		"cleaning":
-			title = "LIMPIAR PLACA"
-			instructions = (
-				"Arrastra el algodón por la placa. Limpia el óxido y evita el chip rojo: "
-				+ "si lo rascas, dañas el circuito."
-			)
 			game = CleaningMinigame.new()
 		_:
-			title = "DESPEGAR PANTALLA"
-			instructions = (
-				"Mantén pulsada la junta para calentar y arrastra la púa hacia la derecha. "
-				+ "Si el calor sale del verde, suelta y deja enfriar."
-			)
 			game = HeatPryMinigame.new()
-	box.add_child(UiTheme.title(title, 26))
-	box.add_child(UiTheme.muted(instructions))
 	game.custom_minimum_size = Vector2(880, 470)
 	game.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	game.setup(difficulty, tool_bonus)
 	game.finished.connect(_on_minigame_finished)
 	box.add_child(game)
 	game.start()
+	_minigame_node = game
+	_minigame_active = true
+	_minigame_using_3d = false
 
 
 func _on_minigame_finished(score: float, _detail: String) -> void:
-	_modal_host.visible = false
-	_clear(_modal_host)
-	GameSession.finish_repair(score)
+	if not _minigame_active:
+		return
+	var was_3d := _minigame_using_3d
+	_minigame_active = false
+	_minigame_hud.visible = false
+	if was_3d:
+		if _bench != null and _bench.has_method("stop_minigame"):
+			_bench.stop_minigame()
+		_cancel_focus_sequence()
+		_focus_bench()
+	else:
+		_modal_host.visible = false
+		_clear(_modal_host)
+	_minigame_using_3d = false
+	_minigame_node = null
+	if _current_screen != null:
+		_current_screen.visible = true
+	_bench_handles_repair = was_3d
+	GameSession.finish_repair(clampf(score, 0.0, 100.0))
+	_bench_handles_repair = false
+
+
+func _force_finish_minigame(score: float) -> void:
+	if _minigame_active and _minigame_using_3d:
+		_on_minigame_finished(score, "forzado")
+
+
+func _cancel_minigame() -> void:
+	_minigame_active = false
+	_minigame_hud.visible = false
+	if _minigame_using_3d:
+		if _bench != null and _bench.has_method("stop_minigame"):
+			_bench.stop_minigame()
+	else:
+		_modal_host.visible = false
+		_clear(_modal_host)
+	_minigame_using_3d = false
+	_minigame_node = null
+	if _current_screen != null:
+		_current_screen.visible = true
+	_cancel_focus_sequence()
+	_focus_bench()
+
+
+func _on_celebration(kind: String, title: String, amount: int) -> void:
+	match kind:
+		"perfect":
+			_fx.stamp("PERFECTO", UiTheme.GOLD, "sin marcas · sin retrabajo")
+			_fx.flash(UiTheme.GOLD, 0.10, 0.30)
+			_fx.glitch(0.45, 0.18)
+			Sfx.play("stamp")
+			if not _bench_handles_repair:
+				_bench_repair_feedback(true)
+		"repair_success":
+			_fx.float_text("LIMPIO", UiTheme.GREEN)
+			if not _bench_handles_repair:
+				_bench_repair_feedback(false)
+		"repair_failure":
+			_fx.stamp("FALLO", UiTheme.RED, title)
+			_fx.glitch(1.0, 0.40)
+			_fx.flash(UiTheme.RED, 0.10, 0.30)
+			_shake_ui(8.0)
+			Sfx.play("glitch")
+			_bench_delivery_feedback("failure", 0)
+		"tip":
+			_fx.stamp("PROPINA +$%d" % amount, UiTheme.GOLD, "caja registradora")
+			_fx.float_text(title, UiTheme.GOLD)
+			_bench_delivery_feedback("tip", amount)
+		"streak":
+			_fx.stamp("RACHA x%d" % amount, UiTheme.GREEN, "el barrio empieza a hablar")
+			_fx.float_text(title, UiTheme.GREEN)
+			Sfx.play("combo")
+			_bench_delivery_feedback("streak", amount)
+		"claim":
+			_fx.stamp("RECLAMACIÓN", UiTheme.RED, "diagnóstico incompleto")
+			_fx.glitch(1.2, 0.45)
+			_fx.flash(UiTheme.RED, 0.12, 0.35)
+			_shake_ui(9.0)
+			Sfx.play("glitch")
+			_bench_delivery_feedback("claim", amount)
+		"delivery":
+			_fx.float_text("ENTREGADO", UiTheme.GREEN)
+			_bench_delivery_feedback("delivery", amount)
+
+
+func _on_review_ready(review: Dictionary) -> void:
+	var stars := int(review.get("stars", 3))
+	var quote := str(review.get("quote", ""))
+	var kind := "success" if stars >= 4 else ("warning" if stars == 3 else "error")
+	_show_toast("%s  %s" % [UiTheme.stars_text(stars), quote], kind)
+	var color := UiTheme.GREEN if stars >= 4 else (UiTheme.GOLD if stars == 3 else UiTheme.RED)
+	_fx.float_text("RESEÑA %d/5" % stars, color)
+	if stars <= 2:
+		_shake_ui(4.0)
+	_set_crt(
+		[
+			"RESENA DEL CLIENTE",
+			"--------------------",
+			"CLIENTE: %s" % _shorten(str(review.get("client_name", "?")), 18).to_upper(),
+			"PUNTOS: %s" % UiTheme.stars_text(stars),
+			"PROPINA: $%d" % int(review.get("tip", 0)),
+			"CAJA: $%d" % GameSession.state.cash,
+			"--------------------",
+		]
+	)
+
+
+func _bench_repair_feedback(perfect: bool) -> void:
+	if _bench != null and _bench.has_method("play_repair_success"):
+		_bench.play_repair_success(perfect)
+
+
+func _bench_delivery_feedback(kind: String, amount: int) -> void:
+	if _bench == null or not _bench.has_method("play_delivery_feedback"):
+		return
+	if kind == "streak":
+		return
+	var bench_kind := kind
+	if kind == "tip" or kind == "delivery":
+		bench_kind = "cash"
+	elif kind == "claim":
+		bench_kind = "failure"
+	_bench.play_delivery_feedback(bench_kind, amount)
+
+
+func _shake_ui(strength: float) -> void:
+	if _ui_root == null:
+		return
+	if _ui_shake_tween != null and _ui_shake_tween.is_valid():
+		_ui_shake_tween.kill()
+	_ui_root.position = _ui_base_position
+	_ui_shake_tween = create_tween()
+	for _i in 4:
+		var offset := Vector2(randf_range(-strength, strength), randf_range(-strength, strength))
+		_ui_shake_tween.tween_property(_ui_root, "position", _ui_base_position + offset, 0.035)
+	_ui_shake_tween.tween_property(_ui_root, "position", _ui_base_position, 0.08)
 
 
 func _clear(node: Node) -> void:

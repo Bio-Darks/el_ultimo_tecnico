@@ -16,10 +16,19 @@ func _rng(seed: int = 1) -> RandomNumberGenerator:
 
 func test_outcome_clean() -> void:
 	var part := content.get_part("screen", "original")
-	var result := Repair.outcome(90.0, part, _rng())
+	var result := Repair.outcome(80.0, part, _rng())
 	assert_bool(bool(result["success"])).is_true()
 	assert_str(str(result["quality"])).is_equal("clean")
+	assert_bool(bool(result["perfect"])).is_false()
 	assert_int(int(result["reputation"])).is_equal(2)
+
+
+func test_outcome_perfect_at_threshold() -> void:
+	var part := content.get_part("screen", "original")
+	var result := Repair.outcome(90.0, part, _rng())
+	assert_bool(bool(result["success"])).is_true()
+	assert_bool(bool(result["perfect"])).is_true()
+	assert_str(str(result["message"])).contains("perfecta")
 
 
 func test_outcome_acceptable() -> void:
@@ -27,6 +36,7 @@ func test_outcome_acceptable() -> void:
 	var result := Repair.outcome(60.0, part, _rng())
 	assert_bool(bool(result["success"])).is_true()
 	assert_str(str(result["quality"])).is_equal("acceptable")
+	assert_bool(bool(result["perfect"])).is_false()
 	assert_int(int(result["time"])).is_equal(15)
 
 
@@ -35,6 +45,7 @@ func test_outcome_failure() -> void:
 	var result := Repair.outcome(20.0, part, _rng())
 	assert_bool(bool(result["success"])).is_false()
 	assert_str(str(result["quality"])).is_equal("failed")
+	assert_bool(bool(result["perfect"])).is_false()
 
 
 func test_defective_part_is_detected() -> void:
@@ -54,6 +65,7 @@ func test_defective_part_is_detected() -> void:
 	var result := Repair.outcome(90.0, part, _rng())
 	assert_bool(bool(result["success"])).is_false()
 	assert_str(str(result["quality"])).is_equal("defective")
+	assert_bool(bool(result["perfect"])).is_false()
 
 
 func test_delivery_reputation() -> void:

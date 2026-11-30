@@ -33,7 +33,8 @@ func load_run() -> RunState:
 	var payload := _read_json(RUN_PATH)
 	if payload.is_empty():
 		return null
-	if int(payload.get("schema_version", 0)) != GameData.SCHEMA_VERSION:
+	var version := int(payload.get("schema_version", 0))
+	if version < 1 or version > GameData.SCHEMA_VERSION:
 		push_warning("Guardado con una versión incompatible; no se carga.")
 		return null
 	return RunState.from_dict(payload.get("run", {}))

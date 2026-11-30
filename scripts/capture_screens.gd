@@ -15,6 +15,7 @@ func _initialize() -> void:
 	root.add_child(scene)
 	var main: Node = scene
 	await _wait_frames(3)
+	await _wait_seconds(1.0)
 	_save("res://screenshots/menu.png")
 
 	session.new_run()
@@ -27,6 +28,7 @@ func _initialize() -> void:
 
 	session.close_day()
 	await _wait_frames(3)
+	await _wait_seconds(0.7)
 	_save("res://screenshots/day_end_event.png")
 	session.resolve_event(0)
 	await _wait_frames(3)
@@ -55,23 +57,34 @@ func _initialize() -> void:
 		await _wait_frames(1)
 		session.start_repair()
 		await _wait_frames(3)
+		await _wait_seconds(0.85)
 		_save("res://screenshots/minigame_actual.png")
-		var active_game := _find_minigame(main._modal_host)
-		if active_game != null:
-			active_game._finish(85.0, "captura")
+		if main._minigame_active and main._minigame_using_3d:
+			main._force_finish_minigame(85.0)
 			await _wait_frames(3)
 			_save("res://screenshots/after_repair.png")
 			session.deliver_case()
 			await _wait_frames(3)
+			await _wait_seconds(0.8)
 			_save("res://screenshots/delivered.png")
+		else:
+			var active_game := _find_minigame(main._modal_host)
+			if active_game != null:
+				active_game._finish(85.0, "captura")
+				await _wait_frames(3)
+				_save("res://screenshots/after_repair.png")
+				session.deliver_case()
+				await _wait_frames(3)
+				await _wait_seconds(0.8)
+				_save("res://screenshots/delivered.png")
 
 	if main != null:
 		for minigame_id in ["heat_pry", "screws_connector", "cleaning"]:
 			main._show_minigame(minigame_id, 0.5, 0.3)
 			await _wait_frames(3)
+			await _wait_seconds(0.85)
 			_save("res://screenshots/minigame_%s.png" % minigame_id)
-			main._clear(main._modal_host)
-			main._modal_host.visible = false
+			main._cancel_minigame()
 		session.meta["new_unlock"] = "ultrasonic"
 		session.state.run_over = true
 		session.state.victory = true
@@ -81,6 +94,7 @@ func _initialize() -> void:
 		session.state.end_reason = "Has pagado el alquiler. El barrio sigue teniendo un técnico."
 		session.emit_signal("run_ended")
 		await _wait_frames(3)
+		await _wait_seconds(0.6)
 		_save("res://screenshots/run_end_victory.png")
 		session.state.cash = 40
 		session.state.reputation = 20
@@ -88,6 +102,7 @@ func _initialize() -> void:
 		session.state.end_reason = "No has podido pagar el alquiler. El taller cierra."
 		session.emit_signal("run_ended")
 		await _wait_frames(3)
+		await _wait_seconds(0.6)
 		_save("res://screenshots/run_end_defeat.png")
 	root.remove_child(scene)
 	scene.queue_free()
@@ -98,6 +113,10 @@ func _initialize() -> void:
 func _wait_frames(count: int) -> void:
 	for _i in count:
 		await process_frame
+
+
+func _wait_seconds(seconds: float) -> void:
+	await create_timer(seconds).timeout
 
 
 func _find_minigame(node: Node) -> Node:

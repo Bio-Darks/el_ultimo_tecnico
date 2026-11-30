@@ -1,18 +1,12 @@
 extends Node3D
 
+## Escena de desarrollo para revisar el taller sin la UI del juego.
+
 
 func _ready() -> void:
 	var bench := BenchWorld.new()
 	add_child(bench)
-
-	var camera := Camera3D.new()
-	camera.position = Vector3(0, 1.3, 0.3)
-	camera.fov = 58.0
-	camera.near = 0.01
-	camera.far = 30.0
-	add_child(camera)
-	camera.look_at(Vector3(0, 0.84, -0.32), Vector3.UP)
-	camera.current = true
+	bench.focus_bench(false)
 
 	var post_layer := CanvasLayer.new()
 	post_layer.layer = 10

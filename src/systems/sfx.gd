@@ -25,6 +25,11 @@ func _ready() -> void:
 	_streams["error"] = _make_tone(180.0, 0.20, 0.32, "saw")
 	_streams["screw"] = _make_tone(300.0, 0.04, 0.18, "square")
 	_streams["clean"] = _make_noise(0.08, 0.12)
+	_streams["cash"] = _make_cash_register()
+	_streams["stamp"] = _make_tone(95.0, 0.09, 0.30, "saw")
+	_streams["combo"] = _make_sequence([523.0, 659.0, 784.0, 1046.0], 0.055, 0.30)
+	_streams["glitch"] = _make_glitch()
+	_streams["perfect"] = _make_sequence([660.0, 990.0, 1320.0, 1760.0], 0.09, 0.30)
 
 
 func play(sound_name: String) -> void:
@@ -110,3 +115,43 @@ func _stream_from_data(data: PackedByteArray) -> AudioStreamWAV:
 	stream.stereo = false
 	stream.data = data
 	return stream
+
+
+func _make_cash_register() -> AudioStreamWAV:
+	var duration := 0.30
+	var sample_count := int(duration * SAMPLE_RATE)
+	var data := PackedByteArray()
+	data.resize(sample_count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	for i in sample_count:
+		var t := float(i) / SAMPLE_RATE
+		var bell := sin(TAU * 1320.0 * t) * exp(-t * 16.0) * 0.32
+		var drawer := 0.0
+		if t > 0.07:
+			var local := t - 0.07
+			drawer = sin(TAU * 140.0 * local) * exp(-local * 9.0) * 0.22
+			drawer += rng.randf_range(-1.0, 1.0) * exp(-local * 14.0) * 0.10
+		var value := bell + drawer
+		var sample := int(clampf(value, -1.0, 1.0) * 32767.0)
+		data.encode_s16(i * 2, sample)
+	return _stream_from_data(data)
+
+
+func _make_glitch() -> AudioStreamWAV:
+	var duration := 0.28
+	var sample_count := int(duration * SAMPLE_RATE)
+	var data := PackedByteArray()
+	data.resize(sample_count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777
+	var held := 0.0
+	for i in sample_count:
+		var t := float(i) / SAMPLE_RATE
+		if i % 40 == 0:
+			held = rng.randf_range(-1.0, 1.0)
+		var envelope := 1.0 - float(i) / maxf(1.0, float(sample_count))
+		var value := held * 0.20 * envelope + sin(TAU * 90.0 * t) * 0.08 * envelope
+		var sample := int(clampf(value, -1.0, 1.0) * 32767.0)
+		data.encode_s16(i * 2, sample)
+	return _stream_from_data(data)

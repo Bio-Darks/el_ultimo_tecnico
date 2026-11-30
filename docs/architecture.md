@@ -2,33 +2,35 @@
 
 ## 1. Visión general
 
-Juego 3D con cámara fija en primera persona, estética PS1 y estética de terminal CRT. Godot 4.7.2, GDScript y renderer GL Compatibility. La lógica del juego está separada de la presentación: `src/core` se prueba sin abrir una ventana y el mundo 3D consume el estado de la run.
+Juego 3D con cámara fija en primera persona, estética PS1 y terminal CRT. Godot 4.7.2, GDScript y renderer GL Compatibility. La lógica está separada de la presentación: `src/core` se prueba sin abrir una ventana y el mundo 3D consume el estado de la run.
 
-La versión actual es un **MVP 3D**: el mundo, el banco, el teléfono y el CRT son 3D procedurales; la UI y los minijuegos siguen siendo overlays 2D. Es una deuda consciente que se ataca en la v0.3.
+La v0.3 es jugable de principio a fin: run de 3 días, minijuegos 3D, diagnóstico por evidencias, reclamaciones y recompensas. La UI sigue siendo un overlay CRT con foco de cámara, no una terminal 3D interactiva completa; es la deuda principal de la v0.4.
 
 ## 2. Capas
 
 | Capa | Responsabilidad | Depende de |
 |---|---|---|
-| `src/core` | Reglas puras: run, tiempo, economía, reputación, diagnóstico, reparación | `src/entities`, utilidades |
+| `src/core` | Reglas puras: run, tiempo, economía, reputación, diagnóstico, reparación, recompensas | `src/entities`, utilidades |
 | `src/entities` | Modelos de contenido y `ContentDB` | `RefCounted` |
 | `src/systems` | `GameSession`, `SaveService`, `Sfx` (autoloads) | core, entities, Godot |
-| `scenes/3d` | Mundo procedural, texturas, shaders y cámara | Godot 3D |
+| `scenes/3d` | Mundo procedural, texturas, shaders, minijuegos 3D | Godot 3D |
 | `scenes/screens` | Menú, taller, cierre de día y final (CRT) | systems, core, entities |
-| `scenes/main.gd` | Escena 3D + capas de postproceso y UI | 3D + screens |
+| `scenes/components` | Tema CRT, HUD de minijuego, feedback | screens/3D |
+| `scenes/main.gd` | Escena 3D + capas de postproceso, UI y feedback | 3D + screens |
 | `tests` | gdUnit4 y validación de contenido | core, entities |
 | `src/config` | Datos de contenido y balance | — |
 
-### Núcleo reutilizado
+### Núcleo
 
-- `RunState`: días, reloj, caja, reputación, cola, caso activo, guardado.
-- `Economy`: coste de piezas, ingresos, alquiler, gastos, quiebra.
-- `Diagnosis`: pruebas, pistas y confianza.
-- `Repair`: dificultad, bonificaciones de herramientas, resultado y fiabilidad de piezas.
-- `CaseSelector`: reparto determinista de casos.
-- `ContentDB`: construye los modelos de dispositivo, averías, piezas, clientes, casos, herramientas y eventos desde `GameData`.
-- `GameSession`: orquesta la run, guarda y emite señales a la UI.
-- `SaveService`: JSON versionado en `user://` con escritura atómica.
+- `RunState`: días, reloj, caja, reputación, cola, caso activo, racha, perfectas, propinas, reseñas, guardado.
+- `Diagnosis`: pruebas, lecturas crudas, confianza, evidencia completa.
+- `Repair`: dificultad, herramientas, resultado, fiabilidad y `perfect`.
+- `Rewards`: propinas, rachas, estrellas, reclamaciones y frases de reseña.
+- `Economy`: costes, ingresos, alquiler, gastos y quiebra.
+- `CaseSelector`: reparto determinista.
+- `ContentDB`: modelos de dispositivo, averías, piezas, clientes, casos, herramientas y eventos.
+- `GameSession`: orquesta la run, guarda y emite señales (`state_changed`, `celebration`, `review_ready`, `minigame_requested`).
+- `SaveService`: JSON versionado, escritura atómica y migración v1→v2.
 
 ## 3. Escena 3D
 
@@ -36,69 +38,81 @@ La versión actual es un **MVP 3D**: el mundo, el banco, el teléfono y el CRT s
 
 ```
 Main (Node3D)
-├── BenchWorld (Node3D)          # habitación, banco, CRT, teléfono, herramientas, luces
-├── Camera3D                     # fija sobre el banco
+├── BenchWorld (Node3D)          # mundo/muebles/teléfono/CRT/luces
+├── Camera3D                     # fija; tweens de foco
 ├── PostFX (CanvasLayer 10)      # ps1_post.gdshader
-└── UI (CanvasLayer 20)
-    ├── ScreenHost               # menú / taller / cierre / final
-    ├── ModalHost                # minijuegos 2D actuales (deuda)
-    └── Toast
-└── CRT (CanvasLayer 30)         # scanlines/vignette sobre la UI
+├── UI (CanvasLayer 20)
+│   ├── ScreenHost               # menú / taller / cierre / final
+│   ├── MinigameHud              # HUD 3D
+│   ├── FeedbackLayer            # sellos, flashes, glitch
+│   └── Toast
+└── CRT (CanvasLayer 30)         # scanlines/vignette
 ```
 
-- **BenchWorld** (`scenes/3d/bench_world.gd`) construye geometría con `BoxMesh`, `PlaneMesh` y `CylinderMesh`; materiales procedurales; luces fluorescentes, lámpara de trabajo, CRT y luz roja de puerta; parpadeo.
-- **ProcTextures** (`scenes/3d/proc_textures.gd`) genera texturas de 64×64 con `Image` y `ImageTexture`: yeso, azulejo, madera, metal, placa, CRT, pantalla, póster, alfombrilla, plástico y hormigón.
-- **Shaders**:
-  - `ps1_material.gdshader`: vertex snapping, textura nearest, emisión.
-  - `ps1_post.gdshader`: pixelado a 640×360, cuantización de color, dithering, scanlines, ruido, aberración y viñeta.
-  - `crt_overlay.gdshader`: scanlines y ruido sobre la UI.
-- **Teléfono**: dos modelos intercambiables, pantalla y trasera, con objetivos rojos para la avería. La trasera incluye tapa, tornillos, batería, placa, puerto y cámara.
-- **Cámara**: fija en `(0, 1.3, 0.3)` mirando al banco. No hay movimiento libre; el ratón interactúa con la UI.
+- **BenchWorld** (`scenes/3d/bench_world.gd`) construye la habitación, el banco, el teléfono, el CRT, las herramientas y las luces; expone `set_case`, `focus_bench`, `focus_phone`, `focus_crt`, `start_minigame`, `stop_minigame`, `minigame_finished`, `play_repair_success` y `play_delivery_feedback`.
+- **RoomBuilder / PropKit / ToolBenchBuilder**: geometría y props procedurales; nada de assets externos.
+- **CRTDisplay**: pantalla 3D con scanlines, estática y contenido de terminal.
+- **ProcTextures**: texturas de 64×64 generadas con `Image`/`ImageTexture`.
+- **Shaders**: `ps1_material` (vertex snapping, nearest), `ps1_post` (pixelado/dithering/scanlines/viñeta), `crt_overlay`, `crt_terminal`, `rain_window`, `target_pulse`.
 
-## 4. UI CRT
+### Minijuegos 3D
 
-La UI actual reutiliza los `Control` de la versión 2D, con un `UiTheme` oscuro de fósforo verde y tipografía monoespaciada. Los paneles están semitransparentes para dejar ver el mundo 3D; el centro del taller queda transparente para mostrar el teléfono.
+`scenes/3d/minigames/`:
 
-- Menú: terminal sobre el taller atenuado.
-- Taller: HUD superior, cola/ticket a la izquierda, acciones a la derecha, pistas abajo y el teléfono 3D en el centro.
-- Cierre de día y final: terminal centrada sobre el taller atenuado.
-- La UI no es todavía diegética: flota sobre el mundo. La v0.3 la llevará al monitor CRT o a un soporte físico.
+- `RepairMinigame3D`: base con `setup`, `start`, `get_status` y `finished(score, detail)`.
+- `HeatPry3D`: calor, púa, zona verde, daño, humo y pantalla que se levanta.
+- `ScrewsConnector3D`: tornillos, tornillo atascado, tapa y conector.
+- `Cleaning3D`: placa, cepillo, corrosión y chip frágil.
 
-## 5. Minijuegos actuales
+El integrador oculta la pantalla de taller, muestra la `MinigameHud`, llama a `GameSession.finish_repair(score)` al terminar y restaura el banco. El fallback 2D se conserva solo como red de seguridad.
 
-Los tres minijuegos (`HeatPryMinigame`, `ScrewsConnectorMinigame`, `CleaningMinigame`) son overlays 2D dentro de un panel CRT. Su lógica y su feedback están probados, pero no están integrados en el teléfono 3D. Es la deuda principal de presentación del MVP.
+## 4. UI CRT y feedback
 
-## 6. Flujo de datos
+- `UiTheme`: fósforo verde, paneles semitransparentes, tipografía monoespaciada.
+- `GameScreen`: HUD superior, ticket/cola, lecturas, tablero de hipótesis, piezas, acciones, pistas y teléfono 3D al fondo.
+- `DayEndScreen`: resumen del día (caja, propinas, perfectas, racha, mejor reparación), evento y tienda.
+- `RunEndScreen`: final, estadísticas y celebración del desbloqueo.
+- `FeedbackLayer`: sellos “PERFECTO”, “RACHA xN”, “PROPINA +$X”, “RECLAMACIÓN”, texto flotante, flash, glitch y screen shake de UI.
+- `MinigameHud`: tiempo, progreso, daño y calor; no captura el ratón.
+- La cámara hace transiciones al CRT al empezar el día y al banco/teléfono al reparar.
 
-1. `ContentDB` carga el contenido de `GameData`.
-2. `GameSession.new_run` crea `RunState`, baraja el mazo y reparte la cola.
-3. La UI CRT muestra tickets, pruebas, piezas y acciones.
-4. `GameSession` aplica las acciones, avanza el reloj, actualiza economía/reputación y guarda.
-5. `Main` sincroniza el teléfono 3D con `BenchWorld.set_case(case, fault)`.
-6. Al terminar el día, se resuelve un evento y la tienda; al final de la run se paga el alquiler y se aplica el desbloqueo.
+## 5. Diagnóstico
+
+- Síntomas solapados (no cargar, apagarse, fallos raros).
+- `FaultModel.test_data` contiene un resumen neutro y `readings` (voltaje, continuidad, consumo, temperatura, táctil).
+- `Diagnosis.clue_for` devuelve el resumen; `readings_for` las lecturas; `evidence_complete` exige visual+multímetro o sustitución.
+- La sustitución es concluyente: 30 min + $18.
+- Clientes exigentes: sin evidencia completa, pago al 65%, sin propina y reseña ≤2 estrellas.
+- La UI muestra evidencia y un tablero de hipótesis, no la respuesta.
+
+## 6. Recompensas
+
+- `Repair.outcome` añade `perfect` desde 90.
+- `Rewards` calcula propina, racha, estrellas, pago y reclamación.
+- `RunState` persiste `streak`, `perfect_repairs`, `tips_earned`, `last_review` y `day_stats`.
+- `GameSession` emite `celebration` y `review_ready`.
+- Resumen diario y final muestran las métricas.
 
 ## 7. Guardado
 
 - `user://run.json` y `user://meta.json`.
-- JSON con `schema_version`; escritura atómica con `.tmp` y rename.
+- Esquema **2**; el wrapper y la run aceptan versión 1 y migran con defaults.
+- Escritura atómica con `.tmp` y rename.
 - Guardado tras cada acción importante y al cerrar el día.
-- Reanudación en cierre de día: `GameSession.continue_run` emite `day_ended` si el guardado está en esa fase.
+- Reanudación en cierre de día: `continue_run` emite `day_ended`.
 - El guardado de la run se borra al terminar; el meta persiste.
 
 ## 8. Pruebas
 
-- **Core/contenido**: 32 pruebas con gdUnit4 6.2.3.
-- **Humo de run**: `scripts/smoke_run.gd` simula 3 días completos y comprueba victoria/derrota y borrado del guardado.
-- **Humo de UI**: `scripts/smoke_ui.gd` pulsa botones reales: menú, encargo, prueba, diagnóstico, pieza, reparación, entrega, cierre, evento y día 2.
-- **Humo de minijuegos**: `scripts/smoke_minigames.gd` ejercita los tres minijuegos 2D.
-- **Reanudación**: `scripts/smoke_resume.gd` guarda y reanuda en el cierre de día.
-- **Capturas**: `scripts/capture_3d.gd` y `scripts/capture_screens.gd`.
+- **48 pruebas** de core/contenido con gdUnit4 6.2.3.
+- `smoke_run.gd`: run completa de 3 días con recompensas.
+- `smoke_ui.gd`: flujo de UI con botones reales y ruta 3D.
+- `smoke_minigames.gd`: minijuegos (2D de fallback).
+- `smoke_resume.gd`: guardado/reanudación.
+- `capture_3d.gd`, `capture_screens.gd`: capturas.
+- `scripts/test.ps1` ejecuta la suite.
 
-```powershell
-./scripts/test.ps1
-```
-
-## 9. Estructura de carpetas
+## 9. Estructura
 
 ```
 1_el_ultimo_tecnico/
@@ -111,11 +125,16 @@ Los tres minijuegos (`HeatPryMinigame`, `ScrewsConnectorMinigame`, `CleaningMini
 ├── scenes/
 │   ├── 3d/
 │   │   ├── bench_world.gd
+│   │   ├── room_builder.gd
+│   │   ├── prop_kit.gd
+│   │   ├── tool_bench_builder.gd
+│   │   ├── crt_display.gd
 │   │   ├── proc_textures.gd
+│   │   ├── minigames/
 │   │   └── shaders/
 │   ├── screens/
-│   ├── minigames/        # overlays 2D actuales (deuda v0.3)
 │   ├── components/
+│   ├── minigames/        # fallback 2D
 │   └── main.gd
 ├── assets/
 ├── tests/
@@ -125,12 +144,12 @@ Los tres minijuegos (`HeatPryMinigame`, `ScrewsConnectorMinigame`, `CleaningMini
 
 ## 10. Riesgos y deuda
 
-- **Mezcla 3D/2D**: la UI y los minijuegos flotan sobre el mundo; se siente pegada. Prioridad v0.3.
-- **Diagnóstico obvio**: los síntomas resuelven el caso. Prioridad v0.3.
-- **Falta de dopamina**: sin recompensas a corto plazo. Prioridad v0.3.
-- **Android**: no probado; el renderer y el estilo están pensados para ser ligeros, pero falta verificación real.
-- **Fuente**: se usa una fuente del sistema; para distribuir hay que empaquetar una OFL.
-- **Legibilidad CRT**: el postproceso y el verde fósforo pueden dificultar la lectura; se ajustará con pruebas.
+- **UI no completamente diegética**: overlay CRT con cámara, no terminal 3D interactiva. v0.4.
+- **Arte 3D en pulido**: rótulos/objetivos y saturación; se están ajustando.
+- **Causas secundarias**: la reclamación por evidencia cubre parte, pero no hay averías secundarias reales.
+- **Android**: no probado.
+- **Fuente**: sistema; empaquetar OFL antes de distribuir.
+- **Legibilidad CRT**: se ajusta con contraste/tamaños.
 
 ## 11. Decisiones relacionadas
 
@@ -138,3 +157,4 @@ Los tres minijuegos (`HeatPryMinigame`, `ScrewsConnectorMinigame`, `CleaningMini
 - [ADR 0002 — Estructura de run y guardado](decisions/0002-estructura-de-run-y-guardado.md)
 - [ADR 0003 — Estética de manual de servicio](decisions/0003-estetica-y-pipeline-de-arte.md) (reemplazada)
 - [ADR 0004 — Pivote a 3D PS1](decisions/0004-pivote-3d-ps1.md)
+- [ADR 0005 — Diagnóstico por evidencias y recompensas](decisions/0005-diagnostico-y-recompensas.md)

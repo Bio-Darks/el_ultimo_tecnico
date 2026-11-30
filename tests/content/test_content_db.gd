@@ -24,13 +24,26 @@ func test_every_case_has_client_and_fault() -> void:
 		assert_object(content.get_fault(case_model.fault_id)).is_not_null()
 
 
-func test_every_fault_has_three_test_clues() -> void:
+func test_every_fault_has_three_test_data_sets() -> void:
 	for case_model in content.all_cases():
 		var fault := content.get_fault(case_model.fault_id)
 		assert_object(fault).is_not_null()
-		assert_bool(fault.test_clues.has("visual")).is_true()
-		assert_bool(fault.test_clues.has("multimeter")).is_true()
-		assert_bool(fault.test_clues.has("swap")).is_true()
+		assert_bool(fault.test_data.has("visual")).is_true()
+		assert_bool(fault.test_data.has("multimeter")).is_true()
+		assert_bool(fault.test_data.has("swap")).is_true()
+		assert_array(fault.expected_evidence).is_not_empty()
+
+
+func test_faults_share_symptoms() -> void:
+	var faults := content.all_faults()
+	var shared_tags := 0
+	for i in faults.size():
+		for j in range(i + 1, faults.size()):
+			for tag in faults[i].symptom_tags:
+				if faults[j].symptom_tags.has(tag):
+					shared_tags += 1
+					break
+	assert_int(shared_tags).is_equal(6)
 
 
 func test_shop_excludes_meta_tool() -> void:

@@ -41,6 +41,12 @@ static func texture(style: String, seed: int = 1) -> ImageTexture:
 			_plastic(image, rng)
 		"concrete":
 			_concrete(image, rng)
+		"cork":
+			_cork(image, rng)
+		"rust":
+			_rust(image, rng)
+		"crack":
+			_crack(image, rng)
 		_:
 			_plaster(image, rng)
 	return ImageTexture.create_from_image(image)
@@ -85,6 +91,22 @@ static func make_color_material(
 	material.set_shader_parameter("albedo_color", color)
 	material.set_shader_parameter("emission_color", emission)
 	material.set_shader_parameter("emission_energy", emission_energy)
+	return material
+
+
+static func make_transparent_material(
+	color: Color, emission: Color = Color.BLACK, emission_energy: float = 0.0, unshaded: bool = true
+) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = color
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	if unshaded:
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if emission_energy > 0.0:
+		material.emission_enabled = true
+		material.emission = emission
+		material.emission_energy_multiplier = emission_energy
 	return material
 
 
@@ -245,12 +267,20 @@ static func _poster(image: Image, rng: RandomNumberGenerator) -> void:
 
 
 static func _mat(image: Image, rng: RandomNumberGenerator) -> void:
-	_fill(image, Color(0.055, 0.06, 0.055), rng, 0.02)
+	_fill(image, Color(0.11, 0.14, 0.115), rng, 0.004)
 	for y in SIZE:
 		for x in SIZE:
-			if x % 8 == 0 or y % 8 == 0:
+			if x % 16 == 0 or y % 16 == 0:
 				var c := image.get_pixel(x, y)
-				image.set_pixel(x, y, _shade(c, 0.03))
+				image.set_pixel(x, y, _shade(c, 0.018))
+	for index in 5:
+		_line(
+			image,
+			Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE)),
+			Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE)),
+			Color(0.10, 0.13, 0.10),
+			0.35
+		)
 
 
 static func _plastic(image: Image, rng: RandomNumberGenerator) -> void:
@@ -275,6 +305,50 @@ static func _concrete(image: Image, rng: RandomNumberGenerator) -> void:
 			Color(0.07, 0.07, 0.06),
 			0.6
 		)
+
+
+static func _cork(image: Image, rng: RandomNumberGenerator) -> void:
+	_fill(image, Color(0.20, 0.13, 0.075), rng, 0.055)
+	for _i in 28:
+		var center := Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE))
+		var radius := rng.randf_range(0.7, 2.2)
+		var tone := Color(0.34, 0.23, 0.13) if rng.randf() > 0.5 else Color(0.09, 0.065, 0.04)
+		_stain(image, center, radius, tone, 0.55)
+
+
+static func _rust(image: Image, rng: RandomNumberGenerator) -> void:
+	_fill(image, Color(0.24, 0.16, 0.10), rng, 0.05)
+	for _i in 8:
+		_stain(
+			image,
+			Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE)),
+			rng.randf_range(4.0, 14.0),
+			Color(0.48, 0.24, 0.07),
+			0.55
+		)
+	for _i in 14:
+		_line(
+			image,
+			Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE)),
+			Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE)),
+			Color(0.10, 0.07, 0.045),
+			0.5
+		)
+
+
+static func _crack(image: Image, rng: RandomNumberGenerator) -> void:
+	_fill(image, Color(0.025, 0.032, 0.04), rng, 0.012)
+	var origin := Vector2i(24, 26)
+	for _i in 9:
+		var target := Vector2i(rng.randi_range(2, SIZE - 2), rng.randi_range(2, SIZE - 2))
+		_line(image, origin, target, Color(0.36, 0.43, 0.46), 0.65)
+	for _i in 6:
+		var from := Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE))
+		var to := Vector2i(
+			clampi(from.x + rng.randi_range(-16, 16), 0, SIZE),
+			clampi(from.y + rng.randi_range(-16, 16), 0, SIZE)
+		)
+		_line(image, from, to, Color(0.22, 0.28, 0.32), 0.45)
 
 
 static func _fill(image: Image, base: Color, rng: RandomNumberGenerator, variation: float) -> void:

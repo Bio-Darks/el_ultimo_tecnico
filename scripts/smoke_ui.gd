@@ -36,12 +36,15 @@ func _initialize() -> void:
 		return
 	print(
 		(
-			"UI_SMOKE_OK DAY=%d CASH=%d REP=%d COMPLETED=%d"
+			"UI_SMOKE_OK DAY=%d CASH=%d REP=%d COMPLETED=%d TIPS=%d PERFECT=%d STREAK=%d"
 			% [
 				_session.state.day,
 				_session.state.cash,
 				_session.state.reputation,
 				_session.state.completed_cases.size(),
+				_session.state.tips_earned,
+				_session.state.perfect_repairs,
+				_session.state.streak,
 			]
 		)
 	)
@@ -82,6 +85,10 @@ func _diagnose() -> bool:
 	await _wait_frames(3)
 	if not _session.state.active_case.get("tested", []).has("visual"):
 		return _fail("La prueba visual no se registró.")
+	var multimeter_button := _find_button(_main._current_screen, "Multímetro")
+	if multimeter_button != null:
+		multimeter_button.pressed.emit()
+		await _wait_frames(3)
 	var case_model = _session.active_case_model()
 	var fault = _session.content.get_fault(case_model.fault_id)
 	var diagnosis_button := _find_button(_main._current_screen, fault.name.to_upper())
@@ -110,13 +117,20 @@ func _repair() -> bool:
 		return _fail("No se encontró EMPEZAR REPARACIÓN.")
 	repair_button.pressed.emit()
 	await _wait_frames(3)
+	if _main._minigame_active and _main._minigame_using_3d:
+		_session.rng.seed = 1
+		_main._force_finish_minigame(94.0)
+		await _wait_frames(3)
+		if not bool(_session.state.active_case.get("repair_done", false)):
+			return _fail("La reparación 3D no se completó.")
+		return true
 	if not _main._modal_host.visible:
 		return _fail("El minijuego no se abrió.")
 	var game := _find_minigame(_main._modal_host)
 	if game == null:
 		return _fail("No se encontró el nodo del minijuego.")
 	_session.rng.seed = 1
-	game._finish(85.0, "smoke")
+	game._finish(94.0, "smoke")
 	await _wait_frames(3)
 	if not bool(_session.state.active_case.get("repair_done", false)):
 		return _fail("La reparación no se completó.")

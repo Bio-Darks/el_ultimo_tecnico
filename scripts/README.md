@@ -43,10 +43,10 @@ generan capturas en `screenshots/` (ignorada por Git).
 # Run completa sin UI: 3 días, 6 encargos, victoria/derrota y borrado del guardado
 & $env:GODOT_BIN --headless --path . -s scripts/smoke_run.gd
 
-# Los tres minijuegos con entrada simulada
+# Los tres minijuegos 2D de fallback
 & $env:GODOT_BIN --headless --path . -s scripts/smoke_minigames.gd
 
-# Flujo de UI con botones reales: menú, diagnóstico, reparación, entrega y evento
+# Flujo de UI con botones reales: menú, diagnóstico, reparación 3D, entrega y evento
 & $env:GODOT_BIN --headless --path . -s scripts/smoke_ui.gd
 
 # Guardar/reanudar en el cierre de día
@@ -60,6 +60,6 @@ generan capturas en `screenshots/` (ignorada por Git).
 ```
 
 Los scripts de humo no sustituyen a las pruebas de `tests/`: son comprobaciones
-de integración para detectar regresiones de flujo y de UI. En el MVP 3D, los
-minijuegos que ejercita `smoke_ui` siguen siendo los overlays 2D actuales; se
-actualizarán cuando los minijuegos pasen al banco 3D.
+de integración para detectar regresiones de flujo y de UI. En la v0.3,
+`smoke_ui` ejercita la ruta 3D real de reparación; `smoke_minigames` conserva
+la cobertura de los minijuegos 2D de fallback.

@@ -7,6 +7,10 @@ var _content_box: VBoxContainer
 var _title_label: Label
 var _summary_label: Label
 var _continue_button: Button
+var _stats_box: HBoxContainer
+var _stat_values: Dictionary = {}
+var _stat_tweens: Array[Tween] = []
+var _stats_animated := false
 
 
 func _ready() -> void:
@@ -38,6 +42,10 @@ func _build() -> void:
 	box.add_child(_title_label)
 	_summary_label = UiTheme.muted("")
 	box.add_child(_summary_label)
+	_stats_box = HBoxContainer.new()
+	_stats_box.add_theme_constant_override("separation", 8)
+	box.add_child(_stats_box)
+	_build_stats()
 	box.add_child(UiTheme.separator())
 
 	var scroll := ScrollContainer.new()
@@ -70,6 +78,7 @@ func refresh() -> void:
 			Economy.rent(),
 		]
 	)
+	_refresh_stats()
 	_clear(_content_box)
 	var event := GameSession.get_pending_event()
 	if event != null:
@@ -83,6 +92,8 @@ func refresh() -> void:
 	var result_text := GameSession.get_event_result()
 	if result_text != "":
 		_content_box.add_child(_result_panel(result_text))
+	if not state.last_review.is_empty() and int(state.last_review.get("day", -1)) == state.day:
+		_content_box.add_child(_review_panel(state.last_review))
 	_content_box.add_child(UiTheme.kicker("TIENDA DEL TALLER"))
 	(
 		_content_box
@@ -97,6 +108,108 @@ func refresh() -> void:
 	)
 	for tool in GameSession.content.shop_tools():
 		_content_box.add_child(_tool_card(tool))
+
+
+func _build_stats() -> void:
+	_add_stat("CAJA FINAL", "cash", UiTheme.GREEN)
+	_add_stat("PROPINAS", "tips", UiTheme.GOLD)
+	_add_stat("PERFECTAS", "perfect", UiTheme.GOLD)
+	_add_stat("RACHA", "streak", UiTheme.GREEN)
+	_add_stat("MEJOR REPARACIÓN", "best", UiTheme.INK)
+
+
+func _add_stat(caption: String, key: String, color: Color) -> void:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override(
+		"panel", UiTheme.panel_style(Color(0.01, 0.03, 0.015, 0.72), UiTheme.LINE, 1, 3, 7)
+	)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 1)
+	card.add_child(box)
+	box.add_child(UiTheme.label(caption, 9, UiTheme.BROWN))
+	var value := UiTheme.title("—", 22, color)
+	box.add_child(value)
+	_stats_box.add_child(card)
+	_stat_values[key] = value
+
+
+func _refresh_stats() -> void:
+	var state := GameSession.state
+	if state == null:
+		return
+	for tween in _stat_tweens:
+		if tween != null and tween.is_valid():
+			tween.kill()
+	_stat_tweens.clear()
+	var stats: Dictionary = state.day_stats
+	var values := {
+		"cash": state.cash,
+		"tips": int(stats.get("tips", 0)),
+		"perfect": int(stats.get("perfect", 0)),
+		"streak": state.streak,
+		"best": int(round(float(stats.get("best_score", 0.0)))),
+	}
+	if _stats_animated:
+		for key in values:
+			var label := _stat_values.get(key) as Label
+			if label != null:
+				label.text = _format_stat(key, int(values[key]))
+		return
+	_stats_animated = true
+	var delay := 0.0
+	for key in values:
+		var label := _stat_values.get(key) as Label
+		if label == null:
+			continue
+		label.text = _format_stat(key, 0)
+		var tween := create_tween()
+		_stat_tweens.append(tween)
+		tween.tween_interval(delay)
+		(
+			tween
+			. tween_method(_apply_stat.bind(key, label), 0.0, float(values[key]), 0.55)
+			. set_trans(Tween.TRANS_QUAD)
+			. set_ease(Tween.EASE_OUT)
+		)
+		delay += 0.06
+
+
+func _apply_stat(value: float, key: String, label: Label) -> void:
+	label.text = _format_stat(key, int(round(value)))
+
+
+func _format_stat(key: String, value: int) -> String:
+	match key:
+		"cash":
+			return "$%d" % value
+		"tips":
+			return "+$%d" % value
+		"streak":
+			return "x%d" % value
+		"best":
+			return "%d%%" % value
+	return "%d" % value
+
+
+func _review_panel(review: Dictionary) -> Control:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel", UiTheme.panel_style(Color(0.04, 0.055, 0.03, 0.92), UiTheme.GOLD, 1, 4, 10)
+	)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	panel.add_child(box)
+	box.add_child(UiTheme.kicker("ÚLTIMA RESEÑA · %s" % str(review.get("client_name", ""))))
+	box.add_child(UiTheme.label(UiTheme.stars_text(int(review.get("stars", 3))), 18, UiTheme.GOLD))
+	box.add_child(UiTheme.label("«%s»" % str(review.get("quote", "")), 12, UiTheme.INK))
+	var detail := "Propina $%d" % int(review.get("tip", 0))
+	if bool(review.get("perfect", false)):
+		detail += " · reparación perfecta"
+	if bool(review.get("claim", false)):
+		detail += " · reclamación por diagnóstico incompleto"
+	box.add_child(UiTheme.label(detail, 11, UiTheme.BROWN))
+	return panel
 
 
 func _event_card(event: EventModel) -> Control:

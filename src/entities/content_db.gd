@@ -171,12 +171,25 @@ func validate() -> Array[String]:
 				)
 			)
 		for test_id in GameData.TESTS:
-			if not fault_model.test_clues.has(test_id):
+			if not fault_model.test_data.has(test_id):
 				errors.append(
-					"La avería %s no tiene pista para la prueba %s." % [fault_model.id, test_id]
+					"La avería %s no tiene datos para la prueba %s." % [fault_model.id, test_id]
+				)
+				continue
+			var test_data: Dictionary = fault_model.test_data[test_id]
+			if str(test_data.get("summary", "")) == "":
+				errors.append("La avería %s no resume la prueba %s." % [fault_model.id, test_id])
+			var readings: Array = test_data.get("readings", [])
+			if readings.size() < 2:
+				errors.append(
+					"La avería %s necesita al menos dos lecturas en %s." % [fault_model.id, test_id]
 				)
 		if fault_model.symptoms.is_empty():
 			errors.append("La avería %s no tiene síntomas." % fault_model.id)
+		if fault_model.symptom_tags.size() < 2:
+			errors.append("La avería %s no comparte etiquetas de síntomas." % fault_model.id)
+		if fault_model.expected_evidence.is_empty():
+			errors.append("La avería %s no declara evidencia esperada." % fault_model.id)
 
 	for part_id in _parts:
 		var family: Dictionary = _parts[part_id]

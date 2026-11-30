@@ -5,7 +5,9 @@ var id: String
 var name: String
 var short: String
 var symptoms: Array[String] = []
-var test_clues: Dictionary = {}
+var symptom_tags: Array[String] = []
+var expected_evidence: Array[String] = []
+var test_data: Dictionary = {}
 var part_id: String
 var minigame: String
 var target: String
@@ -19,7 +21,11 @@ func _init(data: Dictionary) -> void:
 	short = str(data.get("short", ""))
 	for symptom in data.get("symptoms", []):
 		symptoms.append(str(symptom))
-	test_clues = (data.get("test_clues", {}) as Dictionary).duplicate(true)
+	for tag in data.get("symptom_tags", []):
+		symptom_tags.append(str(tag))
+	for evidence in data.get("expected_evidence", []):
+		expected_evidence.append(str(evidence))
+	test_data = (data.get("test_data", {}) as Dictionary).duplicate(true)
 	part_id = str(data.get("part_id", ""))
 	minigame = str(data.get("minigame", ""))
 	target = str(data.get("target", ""))

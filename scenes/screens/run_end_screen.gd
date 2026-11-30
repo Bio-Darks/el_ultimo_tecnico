@@ -9,12 +9,14 @@ var _reason_label: Label
 var _stats_label: Label
 var _unlock_label: Label
 var _quote_label: Label
+var _fx: FeedbackLayer
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
 	refresh()
+	_play_ceremony()
 
 
 func _build() -> void:
@@ -58,6 +60,9 @@ func _build() -> void:
 	var menu_button := UiTheme.button("VOLVER AL MENÚ", 44)
 	menu_button.pressed.connect(func() -> void: menu_requested.emit())
 	box.add_child(menu_button)
+	_fx = FeedbackLayer.new()
+	_fx.z_index = 50
+	add_child(_fx)
 
 
 func refresh() -> void:
@@ -71,6 +76,7 @@ func refresh() -> void:
 	_reason_label.text = state.end_reason
 	var stats_format := (
 		"Días: %d/%d · Encargos completados: %d · Caja final: $%d · Reputación: %d\n"
+		+ "Propinas: $%d · Reparaciones perfectas: %d · Racha final: x%d\n"
 		+ "Mejor caja: $%d · Runs completadas: %d"
 	)
 	_stats_label.text = (
@@ -81,6 +87,9 @@ func refresh() -> void:
 			state.completed_cases.size(),
 			state.cash,
 			state.reputation,
+			state.tips_earned,
+			state.perfect_repairs,
+			state.streak,
 			GameSession.get_meta_best_cash(),
 			GameSession.get_meta_runs(),
 		]
@@ -96,3 +105,48 @@ func refresh() -> void:
 	else:
 		_unlock_label.text = "No se desbloquea nada esta vez."
 		_quote_label.text = "Mañana será otro día. Otra semana, otro taller."
+
+
+func _play_ceremony() -> void:
+	var state := GameSession.state
+	if state == null:
+		return
+	_title_label.modulate.a = 0.0
+	_title_label.scale = Vector2(0.96, 0.96)
+	_title_label.pivot_offset = Vector2(400, 24)
+	var title_tween := create_tween()
+	title_tween.tween_property(_title_label, "modulate:a", 1.0, 0.28)
+	(
+		title_tween
+		. parallel()
+		. tween_property(_title_label, "scale", Vector2.ONE, 0.32)
+		. set_trans(Tween.TRANS_BACK)
+		. set_ease(Tween.EASE_OUT)
+	)
+	if state.victory:
+		_fx.flash(UiTheme.GREEN, 0.14, 0.5)
+		_fx.glitch(0.7, 0.4)
+		var tween := create_tween()
+		tween.tween_interval(0.25)
+		tween.tween_callback(_victory_stamp)
+		Sfx.play("combo")
+	else:
+		_fx.flash(UiTheme.RED, 0.10, 0.4)
+		_fx.glitch(1.1, 0.5)
+		var tween := create_tween()
+		tween.tween_interval(0.25)
+		tween.tween_callback(_defeat_stamp)
+		Sfx.play("glitch")
+
+
+func _victory_stamp() -> void:
+	_fx.stamp("DESBLOQUEADO", UiTheme.GOLD, "Limpiador ultrasónico", 0.52)
+	_unlock_label.modulate.a = 0.35
+	var tween := create_tween()
+	tween.tween_property(_unlock_label, "modulate:a", 1.0, 0.55)
+	tween.parallel().tween_property(_unlock_label, "scale", Vector2(1.04, 1.04), 0.25)
+	tween.tween_property(_unlock_label, "scale", Vector2.ONE, 0.25)
+
+
+func _defeat_stamp() -> void:
+	_fx.stamp("TALLER CERRADO", UiTheme.RED, "otra semana será", 0.52)

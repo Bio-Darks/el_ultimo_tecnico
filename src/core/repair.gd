@@ -23,22 +23,31 @@ static func outcome(score: float, part: PartModel, rng: RandomNumberGenerator) -
 	var result := {
 		"success": false,
 		"quality": "failed",
+		"perfect": false,
 		"reputation": -4,
 		"time": 30,
 		"message": "La reparación falla. La pieza queda inservible.",
 	}
 	if score >= 75.0:
+		var perfect := score >= GameData.PERFECT_SCORE
 		result = {
 			"success": true,
 			"quality": "clean",
+			"perfect": perfect,
 			"reputation": 2,
 			"time": 0,
-			"message": "Reparación limpia. El cliente se va contento.",
+			"message":
+			(
+				"Reparación perfecta. Ni una marca: el cliente lo nota."
+				if perfect
+				else "Reparación limpia. El cliente se va contento."
+			),
 		}
 	elif score >= 50.0:
 		result = {
 			"success": true,
 			"quality": "acceptable",
+			"perfect": false,
 			"reputation": 0,
 			"time": 15,
 			"message": "Queda bien, pero pierdes 15 minutos en ajustar.",
@@ -47,6 +56,7 @@ static func outcome(score: float, part: PartModel, rng: RandomNumberGenerator) -
 		result = {
 			"success": false,
 			"quality": "defective",
+			"perfect": false,
 			"reputation": -5,
 			"time": 20,
 			"message": "La pieza sale defectuosa. El cliente la devuelve.",

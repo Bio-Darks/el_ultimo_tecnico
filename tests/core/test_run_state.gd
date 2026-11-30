@@ -81,3 +81,65 @@ func test_advance_day_draws_new_unique_queue() -> void:
 	assert_int(state.queue.size()).is_equal(3)
 	for case_id in state.queue:
 		assert_bool(first_queue.has(case_id)).is_false()
+
+
+func test_rewards_serialization_round_trip() -> void:
+	var state := _new_state()
+	state.streak = 3
+	state.perfect_repairs = 2
+	state.tips_earned = 27
+	state.last_review = {
+		"day": 1,
+		"case_id": "a",
+		"client_name": "Mara",
+		"stars": 5,
+		"quote": "Impecable.",
+		"tip": 8,
+		"claim": false,
+		"perfect": true,
+		"quality": "clean",
+		"payment": 85,
+		"reputation_delta": 1,
+	}
+	state.record_delivery(8, true, 94.0)
+	var loaded := RunState.from_dict(state.to_dict())
+	assert_object(loaded).is_not_null()
+	assert_int(loaded.streak).is_equal(4)
+	assert_int(loaded.perfect_repairs).is_equal(3)
+	assert_int(loaded.tips_earned).is_equal(35)
+	assert_int(loaded.day_stats["delivered"]).is_equal(1)
+	assert_float(float(loaded.day_stats["best_score"])).is_equal_approx(94.0, 0.01)
+	assert_str(str(loaded.last_review.get("quote", ""))).is_equal("Impecable.")
+
+
+func test_schema_one_save_migrates_with_defaults() -> void:
+	var state := _new_state()
+	var data := state.to_dict()
+	data["schema_version"] = 1
+	data.erase("streak")
+	data.erase("perfect_repairs")
+	data.erase("tips_earned")
+	data.erase("last_review")
+	data.erase("day_stats")
+	var loaded := RunState.from_dict(data)
+	assert_object(loaded).is_not_null()
+	assert_int(loaded.streak).is_equal(0)
+	assert_int(loaded.perfect_repairs).is_equal(0)
+	assert_int(loaded.tips_earned).is_equal(0)
+	assert_bool(loaded.last_review.is_empty()).is_true()
+	assert_int(int(loaded.day_stats.get("delivered", -1))).is_equal(0)
+
+
+func test_record_delivery_updates_streak_and_day_stats() -> void:
+	var state := _new_state()
+	state.record_delivery(10, true, 95.0)
+	assert_int(state.streak).is_equal(1)
+	assert_int(state.perfect_repairs).is_equal(1)
+	assert_int(state.day_stats["tips"]).is_equal(10)
+	state.record_delivery(0, false, 61.0, false)
+	assert_int(state.streak).is_equal(0)
+	assert_int(state.day_stats["delivered"]).is_equal(2)
+	assert_float(float(state.day_stats["best_score"])).is_equal_approx(95.0, 0.01)
+	state.advance_day()
+	assert_int(int(state.day_stats["delivered"])).is_equal(0)
+	assert_int(state.streak).is_equal(0)

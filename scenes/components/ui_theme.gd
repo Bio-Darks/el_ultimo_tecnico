@@ -141,7 +141,40 @@ static func button(text: String, height: int = 40) -> Button:
 	result.autowrap_mode = TextServer.AUTOWRAP_OFF
 	result.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	result.focus_mode = Control.FOCUS_ALL
+	result.resized.connect(func() -> void: result.pivot_offset = result.size * 0.5)
+	result.mouse_entered.connect(func() -> void: _button_tint(result, 1.08))
+	result.mouse_exited.connect(func() -> void: _button_tint(result, 1.0))
+	result.button_down.connect(func() -> void: _button_scale(result, Vector2(0.975, 0.975)))
+	result.button_up.connect(func() -> void: _button_scale(result, Vector2.ONE))
 	return result
+
+
+static func stars_text(stars: int) -> String:
+	var filled := clampi(stars, 0, 5)
+	return "★".repeat(filled) + "☆".repeat(5 - filled)
+
+
+static func _button_tint(button: Button, value: float) -> void:
+	_tween_button(button, "modulate", Color(value, value, value, 1.0), 0.09)
+
+
+static func _button_scale(button: Button, value: Vector2) -> void:
+	_tween_button(button, "scale", value, 0.07)
+
+
+static func _tween_button(
+	button: Button, property: String, value: Variant, duration: float
+) -> void:
+	if not button.is_inside_tree():
+		return
+	var previous: Variant = button.get_meta("ui_feedback_tween", null)
+	if previous is Tween:
+		var previous_tween: Tween = previous
+		if previous_tween.is_valid():
+			previous_tween.kill()
+	var tween := button.create_tween()
+	button.set_meta("ui_feedback_tween", tween)
+	tween.tween_property(button, property, value, duration)
 
 
 static func primary_button(text: String, height: int = 46) -> Button:

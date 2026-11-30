@@ -20,6 +20,11 @@ var victory: bool = false
 var day_closed: bool = false
 var pending_event_id: String = ""
 var end_reason: String = ""
+var streak: int = 0
+var perfect_repairs: int = 0
+var tips_earned: int = 0
+var last_review: Dictionary = {}
+var day_stats: Dictionary = {"delivered": 0, "perfect": 0, "tips": 0, "best_score": 0.0}
 
 
 func start(seed: int, unlocked_tools: Array[String], case_ids: Array[String]) -> void:
@@ -42,6 +47,11 @@ func start(seed: int, unlocked_tools: Array[String], case_ids: Array[String]) ->
 	day_closed = false
 	pending_event_id = ""
 	end_reason = ""
+	streak = 0
+	perfect_repairs = 0
+	tips_earned = 0
+	last_review = {}
+	day_stats = {"delivered": 0, "perfect": 0, "tips": 0, "best_score": 0.0}
 	draw_day_queue()
 
 
@@ -61,6 +71,7 @@ func advance_day() -> void:
 	flags.erase("next_day_time_penalty")
 	day_closed = false
 	pending_event_id = ""
+	day_stats = {"delivered": 0, "perfect": 0, "tips": 0, "best_score": 0.0}
 	draw_day_queue()
 
 
@@ -110,6 +121,7 @@ func start_case(case_id: String) -> void:
 		"case_id": case_id,
 		"tested": tested,
 		"clues": clues,
+		"test_results": [],
 		"diagnosis": "",
 		"diagnosis_correct": false,
 		"wrong_attempts": 0,
@@ -131,13 +143,25 @@ func has_test(test_id: String) -> bool:
 	return false
 
 
-func add_test(test_id: String, clue: String) -> void:
+func add_test(test_id: String, clue: String, readings: Array = []) -> void:
 	var tested: Array = active_case.get("tested", [])
 	tested.append(test_id)
 	active_case["tested"] = tested
 	var clues: Array = active_case.get("clues", [])
 	clues.append(clue)
 	active_case["clues"] = clues
+	var results: Array = active_case.get("test_results", [])
+	(
+		results
+		. append(
+			{
+				"test_id": test_id,
+				"summary": clue,
+				"readings": readings.duplicate(true),
+			}
+		)
+	)
+	active_case["test_results"] = results
 
 
 func tested_tests() -> Array[String]:
@@ -146,6 +170,14 @@ func tested_tests() -> Array[String]:
 
 func clues() -> Array[String]:
 	return _to_string_array(active_case.get("clues", []))
+
+
+func test_results() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for item in active_case.get("test_results", []):
+		if item is Dictionary:
+			result.append((item as Dictionary).duplicate(true))
+	return result
 
 
 func set_diagnosis(fault_id: String, correct: bool) -> void:
@@ -176,6 +208,22 @@ func set_repair_result(score: float, result: Dictionary) -> void:
 
 func clear_active_case() -> void:
 	active_case = {}
+
+
+func record_delivery(tip: int, perfect: bool, score: float, count_streak := true) -> void:
+	if count_streak:
+		streak += 1
+	else:
+		streak = 0
+	if perfect:
+		perfect_repairs += 1
+	tips_earned += maxi(0, tip)
+	day_stats["delivered"] = int(day_stats.get("delivered", 0)) + 1
+	day_stats["tips"] = int(day_stats.get("tips", 0)) + maxi(0, tip)
+	if perfect:
+		day_stats["perfect"] = int(day_stats.get("perfect", 0)) + 1
+	if score > float(day_stats.get("best_score", 0.0)):
+		day_stats["best_score"] = score
 
 
 func complete_active_case() -> void:
@@ -216,13 +264,19 @@ func to_dict() -> Dictionary:
 		"day_closed": day_closed,
 		"pending_event_id": pending_event_id,
 		"end_reason": end_reason,
+		"streak": streak,
+		"perfect_repairs": perfect_repairs,
+		"tips_earned": tips_earned,
+		"last_review": last_review.duplicate(true),
+		"day_stats": day_stats.duplicate(true),
 	}
 
 
 static func from_dict(data: Dictionary) -> RunState:
 	if data.is_empty():
 		return null
-	if int(data.get("schema_version", 0)) != GameData.SCHEMA_VERSION:
+	var version := int(data.get("schema_version", 0))
+	if version < 1 or version > GameData.SCHEMA_VERSION:
 		return null
 	var state := RunState.new()
 	state.day = maxi(1, int(data.get("day", 1)))
@@ -243,8 +297,48 @@ static func from_dict(data: Dictionary) -> RunState:
 	state.day_closed = bool(data.get("day_closed", false))
 	state.pending_event_id = str(data.get("pending_event_id", ""))
 	state.end_reason = str(data.get("end_reason", ""))
+	state.streak = maxi(0, int(data.get("streak", 0)))
+	state.perfect_repairs = maxi(0, int(data.get("perfect_repairs", 0)))
+	state.tips_earned = maxi(0, int(data.get("tips_earned", 0)))
+	state.last_review = _normalize_review(data.get("last_review", {}))
+	state.day_stats = _normalize_day_stats(data.get("day_stats", {}))
 	state.active_case = _normalize_active_case(data.get("active_case", {}))
 	return state
+
+
+static func _normalize_day_stats(value: Variant) -> Dictionary:
+	var stats := {"delivered": 0, "perfect": 0, "tips": 0, "best_score": 0.0}
+	if value is Dictionary:
+		var data: Dictionary = value
+		stats["delivered"] = maxi(0, int(data.get("delivered", 0)))
+		stats["perfect"] = maxi(0, int(data.get("perfect", 0)))
+		stats["tips"] = maxi(0, int(data.get("tips", 0)))
+		stats["best_score"] = maxf(0.0, float(data.get("best_score", 0.0)))
+	return stats
+
+
+static func _normalize_review(value: Variant) -> Dictionary:
+	if not value is Dictionary:
+		return {}
+	var data: Dictionary = (value as Dictionary).duplicate(true)
+	if data.is_empty():
+		return {}
+	return {
+		"day": maxi(1, int(data.get("day", 1))),
+		"case_id": str(data.get("case_id", "")),
+		"client_name": str(data.get("client_name", "Cliente")),
+		"stars": clampi(int(data.get("stars", 3)), 1, 5),
+		"quote": str(data.get("quote", "")),
+		"tip": maxi(0, int(data.get("tip", 0))),
+		"claim": bool(data.get("claim", false)),
+		"perfect": bool(data.get("perfect", false)),
+		"quality": str(data.get("quality", "")),
+		"reliability": float(data.get("reliability", 0.0)),
+		"payment": maxi(0, int(data.get("payment", 0))),
+		"reputation_delta": int(data.get("reputation_delta", 0)),
+		"reputation_total": int(data.get("reputation_total", 0)),
+		"cash_total": maxi(0, int(data.get("cash_total", 0))),
+	}
 
 
 static func _normalize_active_case(value: Variant) -> Dictionary:
@@ -256,6 +350,7 @@ static func _normalize_active_case(value: Variant) -> Dictionary:
 	active["case_id"] = str(active.get("case_id", ""))
 	active["tested"] = _to_string_array(active.get("tested", []))
 	active["clues"] = _to_string_array(active.get("clues", []))
+	active["test_results"] = _normalize_test_results(active.get("test_results", []))
 	active["diagnosis"] = str(active.get("diagnosis", ""))
 	active["diagnosis_correct"] = bool(active.get("diagnosis_correct", false))
 	active["wrong_attempts"] = int(active.get("wrong_attempts", 0))
@@ -269,6 +364,29 @@ static func _normalize_active_case(value: Variant) -> Dictionary:
 	if not active.get("repair_result", {}) is Dictionary:
 		active["repair_result"] = {}
 	return active
+
+
+static func _normalize_test_results(value: Variant) -> Array:
+	var results: Array = []
+	if value is Array:
+		for item in value:
+			if not item is Dictionary:
+				continue
+			var data: Dictionary = item
+			var readings: Array = []
+			if data.get("readings", []) is Array:
+				readings = (data["readings"] as Array).duplicate(true)
+			(
+				results
+				. append(
+					{
+						"test_id": str(data.get("test_id", "")),
+						"summary": str(data.get("summary", "")),
+						"readings": readings,
+					}
+				)
+			)
+	return results
 
 
 static func _to_string_array(value: Variant) -> Array[String]:

@@ -6,7 +6,7 @@ extends RefCounted
 ## Todo el contenido vive aquí para que la lógica y la UI no mezclen reglas con
 ## textos. Los modelos tipados se construyen en ContentDB.
 
-const SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
 
 const MAX_DAYS := 3
 const DAY_START_MINUTES := 9 * 60
@@ -16,6 +16,14 @@ const START_REPUTATION := 50
 const RENT := 120
 const DAILY_EXPENSES := 10
 const CASES_PER_DAY := [3, 3, 2]
+
+## Reparación perfecta y recompensas.
+const PERFECT_SCORE := 90.0
+const PERFECT_TIP := 8
+const STREAK_TIP := 2
+const MAX_STREAK_TIP := 5
+const CLAIM_PAYMENT_RATE := 0.65
+const CLAIM_REPUTATION := -3
 
 const COLORS := {
 	"paper": "f4ebd8",
@@ -86,94 +94,208 @@ const TESTS := {
 	{
 		"id": "visual",
 		"name": "Inspección visual",
-		"description": "Busca daños evidentes, suciedad y piezas hinchadas.",
-		"cost": 15,
+		"description": "Mira juntas, residuos y marcas. No mide nada bajo carga.",
+		"cost": 10,
 	},
 	"multimeter":
 	{
 		"id": "multimeter",
 		"name": "Multímetro",
-		"description": "Mide continuidad y voltaje bajo carga.",
-		"cost": 30,
+		"description": "Toma voltaje, consumo y continuidad. Los datos hay que leerlos.",
+		"cost": 25,
 	},
 	"swap":
 	{
 		"id": "swap",
 		"name": "Prueba por sustitución",
-		"description": "Prueba con una pieza de banco. Es concluyente.",
-		"cost": 20,
-		"cash_cost": 12,
+		"description": "Monta un módulo de banco. Aísla el fallo, pero gasta pieza y caja.",
+		"cost": 30,
+		"cash_cost": 18,
 	},
 }
 
+## Cada prueba devuelve DATOS, no un veredicto. La resolución del caso es del
+## jugador: las lecturas se solapan entre averías y solo la sustitución aísla
+## un módulo por completo.
 const FAULTS := {
 	"screen":
 	{
 		"id": "screen",
 		"name": "Pantalla",
-		"short": "Pantalla dañada",
+		"short": "Módulo de imagen",
 		"symptoms":
 		[
-			"Líneas y manchas en la imagen",
-			"El táctil no responde en una zona",
-			"El cristal está agrietado",
+			"La imagen parpadea o muestra líneas",
+			"El táctil falla en una zona",
+			"Se apaga al moverlo",
+			"El cristal tiene marcas de presión",
 		],
-		"test_clues":
+		"symptom_tags": ["se_apaga", "fallos_raros", "tactil", "imagen"],
+		"expected_evidence":
+		[
+			"Tacto muerto solo en parte del panel",
+			"Continuidad estable en el flex de imagen",
+			"La sustitución devuelve imagen y tacto",
+		],
+		"test_data":
 		{
-			"visual": "La grieta cruza el panel y hay líneas en la esquina superior.",
-			"multimeter": "El flex de pantalla no mantiene continuidad al moverlo.",
-			"swap": "Con una pantalla de prueba, la imagen y el táctil vuelven.",
+			"visual":
+			{
+				"summary": "Cristal sin grieta abierta; marco con holgura mínima.",
+				"readings":
+				[
+					{"label": "Cristal", "value": "marcas de presión, sin fisura abierta"},
+					{"label": "Marco", "value": "holgura de 0,2 mm en la esquina superior"},
+					{"label": "Conectores", "value": "asentados, sin residuo visible"},
+					{"label": "Tornillos", "value": "sin marcas de apertura"},
+				],
+			},
+			"multimeter":
+			{
+				"summary": "Alimentación estable; la respuesta táctil es irregular.",
+				"readings":
+				[
+					{"label": "Batería en reposo", "value": "4,11 V"},
+					{"label": "Consumo en reposo", "value": "0,07 A"},
+					{"label": "Pico de arranque", "value": "0,84 A"},
+					{"label": "Continuidad flex de imagen", "value": "0,4 Ω estable"},
+					{"label": "Táctil", "value": "3 de 4 zonas responden"},
+				],
+			},
+			"swap":
+			{
+				"summary": "La sustitución aísla el módulo de imagen.",
+				"readings":
+				[
+					{"label": "Módulo de banco", "value": "imagen limpia; táctil 4/4"},
+					{"label": "Módulo original", "value": "líneas y zona muerta"},
+				],
+			},
 		},
 		"part_id": "screen",
 		"minigame": "heat_pry",
 		"target": "screen",
-		"hint": "El cristal está roto; el flex también está tocado.",
+		"hint": "El módulo de imagen tiene marcas; el flex no muestra daño.",
 		"difficulty": 1,
 	},
 	"battery":
 	{
 		"id": "battery",
 		"name": "Batería",
-		"short": "Batería agotada",
+		"short": "Célula de alimentación",
 		"symptoms":
 		[
-			"Se apaga al 30%",
-			"La carcasa se abomba por detrás",
 			"No carga o carga muy lento",
+			"Se apaga con carga restante",
+			"Se calienta al usarlo",
+			"La carcasa se abre por un lateral",
 		],
-		"test_clues":
+		"symptom_tags": ["no_carga", "se_apaga", "calor", "carga_lenta"],
+		"expected_evidence":
+		[
+			"Caída de tensión bajo carga",
+			"Consumo alto al arrancar",
+			"La sustitución estabiliza el arranque",
+		],
+		"test_data":
 		{
-			"visual": "La batería está hinchada y empuja la carcasa.",
-			"multimeter": "El voltaje cae en picado bajo carga.",
-			"swap": "Con una batería de prueba, el equipo arranca estable.",
+			"visual":
+			{
+				"summary": "Carcasa con holgura; no hay residuos visibles.",
+				"readings":
+				[
+					{"label": "Carcasa", "value": "holgura de 0,4 mm en el lateral derecho"},
+					{"label": "Tornillos", "value": "sin marcas de apertura"},
+					{"label": "Puerto", "value": "limpio, sin pelusa"},
+					{"label": "Marco", "value": "sin residuo bajo el borde"},
+				],
+			},
+			"multimeter":
+			{
+				"summary": "La tensión cae al pedir carga; el resto de líneas se mantiene.",
+				"readings":
+				[
+					{"label": "Tensión en reposo", "value": "4,06 V"},
+					{"label": "Tensión bajo carga", "value": "2,94 V (caída de 1,12 V)"},
+					{"label": "Consumo en arranque", "value": "0,52 A"},
+					{"label": "Continuidad pin de carga", "value": "0,3 Ω"},
+					{"label": "Temperatura de la célula", "value": "34 °C"},
+				],
+			},
+			"swap":
+			{
+				"summary": "La sustitución aísla la célula de alimentación.",
+				"readings":
+				[
+					{"label": "Célula de banco", "value": "arranque estable; 4,1 V sostenidos"},
+					{"label": "Célula original", "value": "cae a los 20 s de carga"},
+				],
+			},
 		},
 		"part_id": "battery",
 		"minigame": "screws_connector",
 		"target": "battery",
-		"hint": "La batería está hinchada; no la pinches.",
+		"hint": "La célula no está a la vista; la holgura de la carcasa no basta.",
 		"difficulty": 1,
 	},
 	"port":
 	{
 		"id": "port",
 		"name": "Puerto de carga",
-		"short": "Puerto de carga",
+		"short": "Línea de carga",
 		"symptoms":
 		[
-			"Carga solo si mueves el cable",
-			"El cable se sale solo",
-			"No lo reconoce ningún cargador",
+			"No carga o solo en una posición",
+			"El cable se mueve o se sale",
+			"Se apaga al mover el cable",
+			"A veces ningún cargador lo reconoce",
 		],
-		"test_clues":
+		"symptom_tags": ["no_carga", "se_apaga", "carga_intermitente", "calor"],
+		"expected_evidence":
+		[
+			"Continuidad intermitente en el pin de carga",
+			"Pelusa compactada o pata desplazada",
+			"La sustitución estabiliza la carga",
+		],
+		"test_data":
 		{
-			"visual": "Hay pelusa compactada y una pata del conector levantada.",
-			"multimeter": "La continuidad del pin de carga es intermitente.",
-			"swap": "Con un flex de puerto nuevo, la carga es estable.",
+			"visual":
+			{
+				"summary": "Pelusa compactada en la boca del puerto; placa sin residuo.",
+				"readings":
+				[
+					{"label": "Puerto", "value": "pelusa compactada en el fondo"},
+					{"label": "Pata 4", "value": "desplazada 0,2 mm hacia fuera"},
+					{"label": "Placa", "value": "sin residuo visible"},
+					{"label": "Marco", "value": "sin holgura"},
+				],
+			},
+			"multimeter":
+			{
+				"summary": "La continuidad del pin de carga baila al mover el cable.",
+				"readings":
+				[
+					{"label": "Continuidad VBUS", "value": "0,2 Ω a 9 Ω al mover el cable"},
+					{"label": "Tensión en reposo", "value": "4,09 V"},
+					{"label": "Corriente de carga", "value": "0,46 A"},
+					{"label": "Tensión bajo carga", "value": "3,94 V"},
+					{"label": "Táctil", "value": "4 de 4 zonas responden"},
+				],
+			},
+			"swap":
+			{
+				"summary": "La sustitución aísla la línea de carga.",
+				"readings":
+				[
+					{"label": "Flex de puerto de banco", "value": "carga estable; 4,9 V"},
+					{"label": "Flex original", "value": "cortes al menor movimiento"},
+				],
+			},
 		},
 		"part_id": "port",
 		"minigame": "screws_connector",
 		"target": "charging_port",
-		"hint": "El puerto está sucio y una pata está suelta.",
+		"hint": "El puerto está sucio; la pata desplazada no explica todo.",
 		"difficulty": 2,
 	},
 	"oxidation":
@@ -183,22 +305,93 @@ const FAULTS := {
 		"short": "Daño por líquido",
 		"symptoms":
 		[
-			"Fallos aleatorios",
-			"Se calienta sin usarlo",
-			"No enciende tras una salpicadura",
+			"Fallos aleatorios y reinicios",
+			"Se apaga sin patrón",
+			"No carga tras un líquido",
+			"Se calienta en reposo",
 		],
-		"test_clues":
+		"symptom_tags": ["fallos_raros", "se_apaga", "no_carga", "calor"],
+		"expected_evidence":
+		[
+			"Consumo alto en reposo",
+			"Continuidad inestable en masa",
+			"Residuos bajo el blindaje",
+		],
+		"test_data":
 		{
-			"visual": "Hay óxido verde en la placa y alrededor del conector.",
-			"multimeter": "La continuidad de la placa se pierde en la zona húmeda.",
-			"swap": "Al limpiar la zona, el consumo se estabiliza.",
+			"visual":
+			{
+				"summary": "Residuo blanquecino bajo el blindaje; tornillos con marca de líquido.",
+				"readings":
+				[
+					{"label": "Placa", "value": "residuo blanquecino bajo el blindaje"},
+					{"label": "Conector de batería", "value": "verdín incipiente en dos pines"},
+					{"label": "Tornillos", "value": "marcas de líquido seco"},
+					{"label": "Pantalla", "value": "sin fisuras ni marcas de presión"},
+				],
+			},
+			"multimeter":
+			{
+				"summary": "Consumo alto en reposo y masa inestable.",
+				"readings":
+				[
+					{"label": "Continuidad de masa", "value": "12 Ω, oscila al presionar"},
+					{"label": "Tensión en reposo", "value": "3,97 V"},
+					{"label": "Consumo en reposo", "value": "0,31 A (alto)"},
+					{"label": "Tensión bajo carga", "value": "3,71 V"},
+					{"label": "Temperatura de placa", "value": "42 °C"},
+				],
+			},
+			"swap":
+			{
+				"summary": "La limpieza de la zona aísla el daño por líquido.",
+				"readings":
+				[
+					{"label": "Tras limpiar la zona", "value": "consumo 0,08 A; masa 0,3 Ω"},
+					{"label": "Sin limpiar", "value": "consumo 0,31 A; masa inestable"},
+				],
+			},
 		},
 		"part_id": "cleaning",
 		"minigame": "cleaning",
 		"target": "board",
-		"hint": "La placa tiene óxido; hay que limpiar sin arrancar componentes.",
+		"hint": "Hay residuo bajo el blindaje; limpiar sin arrancar componentes.",
 		"difficulty": 3,
 	},
+}
+
+## Frases de reseña por estrellas. La UI las usa para dar feedback tras entregar.
+const REVIEW_LINES := {
+	5:
+	[
+		"Impecable. Se nota la mano de un técnico de verdad.",
+		"Rápido, limpio y sin excusas. Vuelvo seguro.",
+		"No ha quedado ni una marca. Gracias.",
+	],
+	4:
+	[
+		"Bien. Un poco más de prisa y sería perfecto.",
+		"Funciona fino. Me fío del taller.",
+		"Contento, aunque he esperado más de lo que quería.",
+	],
+	3:
+	[
+		"Funciona. Suficiente por hoy.",
+		"Está bien, pero no me ha convencido del todo.",
+		"Arreglado. Veremos cuánto dura.",
+	],
+	2:
+	[
+		"Funciona, pero me ha costado confiar.",
+		"Ha vuelto con la misma manía. No me gusta.",
+		"Me lo llevo, aunque no me fío.",
+	],
+	1:
+	[
+		"Volvió a fallar. No recomiendo el taller.",
+		"Pagué y sigo con el problema. Vergonzoso.",
+		"Me ha costado más el taller que el móvil.",
+	],
 }
 
 const PARTS := {
@@ -330,7 +523,7 @@ const CLIENTS := {
 		"id": "nina",
 		"name": "Nina",
 		"tag": "técnica de sonido",
-		"quote": "El cable baila. Necesito cargar entre canciones.",
+		"quote": "A veces carga, a veces no. Necesito cargar entre canciones.",
 		"initials": "N",
 		"color": "b8860b",
 	},
@@ -366,7 +559,7 @@ const CLIENTS := {
 		"id": "lua",
 		"name": "Lúa",
 		"tag": "música",
-		"quote": "Solo carga si lo dejo boca abajo. Es ridículo.",
+		"quote": "A veces no carga aunque lo enchufe. Es ridículo.",
 		"initials": "L",
 		"color": "b8860b",
 	},
@@ -389,7 +582,7 @@ const CASES := {
 		"fault_id": "screen",
 		"budget": 85,
 		"difficulty": 1,
-		"title": "Pantalla con líneas",
+		"title": "Líneas en la imagen",
 		"notes": "Mara necesita el móvil para trabajar esta noche.",
 	},
 	"c_teo_battery":
@@ -399,7 +592,7 @@ const CASES := {
 		"fault_id": "battery",
 		"budget": 78,
 		"difficulty": 1,
-		"title": "Se apaga al 30%",
+		"title": "Se apaga sin avisar",
 		"notes": "Teo entrega un trabajo mañana a primera hora.",
 	},
 	"c_nina_port":
@@ -420,7 +613,8 @@ const CASES := {
 		"budget": 105,
 		"difficulty": 2,
 		"title": "Una raya en la foto",
-		"notes": "Sol revisa las fotos en el móvil antes de enviarlas.",
+		"notes": "Sol revisa las fotos en el móvil antes de enviarlas. Ya ha vuelto una vez.",
+		"demanding": true,
 	},
 	"c_ivo_battery":
 	{
@@ -439,7 +633,7 @@ const CASES := {
 		"fault_id": "port",
 		"budget": 82,
 		"difficulty": 2,
-		"title": "Solo carga boca abajo",
+		"title": "Carga cuando quiere",
 		"notes": "Lúa graba por la noche y necesita el móvil estable.",
 	},
 	"c_rafa_oxidation":
@@ -459,8 +653,9 @@ const CASES := {
 		"fault_id": "oxidation",
 		"budget": 115,
 		"difficulty": 3,
-		"title": "Café en la placa",
-		"notes": "Bruno necesita recuperar las fotos de clase.",
+		"title": "Fallos tras un café",
+		"notes": "Bruno necesita recuperar las fotos de clase. Quiere garantías por escrito.",
+		"demanding": true,
 	},
 }
 

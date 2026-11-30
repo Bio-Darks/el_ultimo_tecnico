@@ -12,16 +12,25 @@ var _cash_label: Label
 var _rep_label: Label
 var _rep_bar: ProgressBar
 var _rent_label: Label
+var _streak_label: Label
+var _tips_label: Label
 var _close_button: Button
 var _sound_button: Button
 var _abandon_dialog: ConfirmationDialog
 var _close_dialog: ConfirmationDialog
+var _top_bar: Control
+var _left_panel: Control
+var _center_column: Control
+var _right_panel: Control
+var _cash_shown := -9999
+var _cash_tween: Tween
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
 	refresh()
+	_animate_in()
 
 
 func _build() -> void:
@@ -60,6 +69,7 @@ func _build_top_bar() -> Control:
 		"panel",
 		UiTheme.panel_style(UiTheme.with_alpha(UiTheme.PAPER_LIGHT, 0.90), UiTheme.LINE, 1, 3, 10)
 	)
+	_top_bar = bar
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	bar.add_child(row)
@@ -84,6 +94,12 @@ func _build_top_bar() -> Control:
 	_rep_bar.custom_minimum_size = Vector2(100, 8)
 	rep_box.add_child(_rep_bar)
 	row.add_child(rep_box)
+	_streak_label = UiTheme.single_label("RACHA —", 12, UiTheme.INK_SOFT)
+	_streak_label.custom_minimum_size.x = 94
+	row.add_child(_streak_label)
+	_tips_label = UiTheme.single_label("PROPINAS $0", 12, UiTheme.INK_SOFT)
+	_tips_label.custom_minimum_size.x = 104
+	row.add_child(_tips_label)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
@@ -108,6 +124,7 @@ func _build_left_panel() -> Control:
 		"panel",
 		UiTheme.panel_style(UiTheme.with_alpha(UiTheme.PAPER_LIGHT, 0.84), UiTheme.LINE, 1, 3, 12)
 	)
+	_left_panel = panel
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
@@ -130,6 +147,7 @@ func _build_center_panel() -> Control:
 	var center := VBoxContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.add_theme_constant_override("separation", 6)
+	_center_column = center
 	var header := PanelContainer.new()
 	header.add_theme_stylebox_override(
 		"panel", UiTheme.panel_style(Color(0, 0, 0, 0.42), UiTheme.LINE, 1, 2, 6)
@@ -147,9 +165,9 @@ func _build_center_panel() -> Control:
 	var clue_stack := VBoxContainer.new()
 	clue_stack.add_theme_constant_override("separation", 4)
 	clue_panel.add_child(clue_stack)
-	clue_stack.add_child(UiTheme.kicker("PISTAS"))
+	clue_stack.add_child(UiTheme.kicker("LECTURAS Y PISTAS"))
 	var clue_scroll := ScrollContainer.new()
-	clue_scroll.custom_minimum_size = Vector2(0, 104)
+	clue_scroll.custom_minimum_size = Vector2(0, 188)
 	clue_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	clue_stack.add_child(clue_scroll)
 	_clue_box = VBoxContainer.new()
@@ -167,6 +185,7 @@ func _build_right_panel() -> Control:
 		"panel",
 		UiTheme.panel_style(UiTheme.with_alpha(UiTheme.PAPER_LIGHT, 0.84), UiTheme.LINE, 1, 3, 12)
 	)
+	_right_panel = panel
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
@@ -212,10 +231,7 @@ func refresh() -> void:
 		"font_color",
 		UiTheme.RED if state.time_minutes > GameData.DAY_CLOSE_MINUTES else UiTheme.INK
 	)
-	_cash_label.text = "CAJA $%d" % state.cash
-	_cash_label.add_theme_color_override(
-		"font_color", UiTheme.RED if state.cash < 0 else UiTheme.INK
-	)
+	_animate_cash(state.cash)
 	_rep_label.text = "REP %d" % state.reputation
 	_rep_bar.value = state.reputation
 	_rep_bar.add_theme_stylebox_override(
@@ -228,12 +244,48 @@ func refresh() -> void:
 			0
 		)
 	)
+	_streak_label.text = "RACHA x%d" % state.streak if state.streak > 0 else "RACHA —"
+	_streak_label.add_theme_color_override(
+		"font_color", UiTheme.GOLD if state.streak >= 2 else UiTheme.INK_SOFT
+	)
+	_tips_label.text = "PROPINAS $%d" % state.tips_earned
+	_tips_label.add_theme_color_override(
+		"font_color", UiTheme.GOLD if state.tips_earned > 0 else UiTheme.INK_SOFT
+	)
 	_rent_label.text = "ALQUILER $%d" % GameData.RENT
 	_close_button.disabled = state.day_closed or state.run_over
 	_sound_button.text = "SILENCIO" if Sfx.muted else "SONIDO"
 	_build_left()
 	_build_center()
 	_build_right()
+
+
+func _animate_cash(target: int) -> void:
+	if _cash_shown == -9999:
+		_cash_shown = target
+		_set_cash_text(target)
+		return
+	if _cash_shown == target:
+		return
+	if _cash_tween != null and _cash_tween.is_valid():
+		_cash_tween.kill()
+	_cash_tween = create_tween()
+	(
+		_cash_tween
+		. tween_method(_set_cash_value, float(_cash_shown), float(target), 0.55)
+		. set_trans(Tween.TRANS_QUAD)
+		. set_ease(Tween.EASE_OUT)
+	)
+
+
+func _set_cash_value(value: float) -> void:
+	_cash_shown = int(round(value))
+	_set_cash_text(_cash_shown)
+
+
+func _set_cash_text(value: int) -> void:
+	_cash_label.text = "CAJA $%d" % value
+	_cash_label.add_theme_color_override("font_color", UiTheme.RED if value < 0 else UiTheme.INK)
 
 
 func _build_left() -> void:
@@ -266,6 +318,8 @@ func _build_left() -> void:
 	_left_box.add_child(
 		UiTheme.muted("Elige un encargo. Puedes resolver 2-3 antes de cerrar el día.")
 	)
+	if not state.last_review.is_empty():
+		_left_box.add_child(_review_card(state.last_review))
 	if state.queue.is_empty():
 		_left_box.add_child(UiTheme.label("No quedan encargos. Cierra el día.", 15, UiTheme.RED))
 		return
@@ -332,8 +386,34 @@ func _ticket_panel(case_model: CaseModel, client: ClientModel, fault: FaultModel
 		box.add_child(UiTheme.label("• %s" % symptom, 12, UiTheme.INK_SOFT))
 	box.add_child(UiTheme.label("«%s»" % client.quote, 12, UiTheme.BROWN))
 	box.add_child(UiTheme.label(case_model.notes, 11, UiTheme.BROWN))
+	if case_model.demanding:
+		box.add_child(
+			UiTheme.label(
+				"CLIENTE EXIGENTE · confirma con 2 pruebas o sustitución.", 11, UiTheme.GOLD
+			)
+		)
 	box.add_child(UiTheme.separator())
 	box.add_child(UiTheme.label("Cobras al entregar: $%d" % case_model.budget, 12, UiTheme.GREEN))
+	return card
+
+
+func _review_card(review: Dictionary) -> Control:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(
+		"panel", UiTheme.panel_style(Color(0.04, 0.055, 0.03, 0.92), UiTheme.GOLD, 1, 3, 10)
+	)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	card.add_child(box)
+	box.add_child(UiTheme.kicker("RESEÑA DEL CLIENTE"))
+	var stars := int(review.get("stars", 3))
+	box.add_child(UiTheme.label(UiTheme.stars_text(stars), 20, UiTheme.GOLD))
+	box.add_child(UiTheme.label(str(review.get("quote", "")), 12, UiTheme.INK))
+	if bool(review.get("claim", false)):
+		box.add_child(UiTheme.label("Reclamación por diagnóstico incompleto.", 11, UiTheme.RED))
+	var tip := int(review.get("tip", 0))
+	if tip > 0:
+		box.add_child(UiTheme.label("Propina: +$%d" % tip, 12, UiTheme.GOLD))
 	return card
 
 
@@ -355,7 +435,7 @@ func _build_center() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	var confidence_label := UiTheme.single_label(
-		"CONFIANZA %d%%" % confidence, 12, UiTheme.INK_SOFT
+		"EVIDENCIA %d%%" % confidence, 12, UiTheme.INK_SOFT
 	)
 	confidence_label.custom_minimum_size.x = 132
 	row.add_child(confidence_label)
@@ -364,14 +444,27 @@ func _build_center() -> void:
 	bar.custom_minimum_size = Vector2(80, 8)
 	row.add_child(bar)
 	_clue_box.add_child(row)
-	var clues := state.clues()
-	if clues.is_empty():
-		_clue_box.add_child(
-			UiTheme.muted("Aún no has hecho pruebas. La intuición es gratis; equivocarse, no.")
-		)
+	var results := state.test_results()
+	if results.is_empty():
+		var clues := state.clues()
+		if clues.is_empty():
+			_clue_box.add_child(
+				UiTheme.muted("Sin lecturas. La intuición es gratis; equivocarse, no.")
+			)
+		else:
+			for clue in clues:
+				_clue_box.add_child(UiTheme.label("• %s" % clue, 12, UiTheme.INK))
 	else:
-		for clue in clues:
-			_clue_box.add_child(UiTheme.label("• %s" % clue, 13, UiTheme.INK))
+		var shown_readings := 0
+		for result in results:
+			if str(result.get("test_id", "")) == "wrong_guess":
+				continue
+			_clue_box.add_child(_reading_card(result))
+			shown_readings += 1
+		if shown_readings == 0:
+			_clue_box.add_child(
+				UiTheme.muted("Sin lecturas todavía. Una hipótesis descartada no es evidencia.")
+			)
 	if int(state.active_case.get("wrong_attempts", 0)) > 0:
 		_clue_box.add_child(
 			UiTheme.label(
@@ -380,6 +473,35 @@ func _build_center() -> void:
 				UiTheme.RED
 			)
 		)
+
+
+func _reading_card(result: Dictionary) -> Control:
+	var test_id := str(result.get("test_id", ""))
+	var test_def: Dictionary = GameData.TESTS.get(test_id, {})
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel", UiTheme.panel_style(Color(0.008, 0.02, 0.012, 0.82), UiTheme.LINE, 1, 2, 6)
+	)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 1)
+	panel.add_child(box)
+	box.add_child(
+		UiTheme.single_label(
+			"✓ %s" % str(test_def.get("name", test_id)).to_upper(), 11, UiTheme.GREEN
+		)
+	)
+	box.add_child(UiTheme.label(str(result.get("summary", "")), 12, UiTheme.INK))
+	for reading in result.get("readings", []):
+		if not reading is Dictionary:
+			continue
+		box.add_child(
+			UiTheme.label(
+				"· %s: %s" % [str(reading.get("label", "")), str(reading.get("value", ""))],
+				11,
+				UiTheme.INK_SOFT
+			)
+		)
+	return panel
 
 
 func _build_right() -> void:
@@ -405,13 +527,12 @@ func _build_right() -> void:
 	var repair_failed := bool(state.active_case.get("repair_failed", false))
 
 	if not diagnosis_correct:
-		_section_header("1 · DIAGNÓSTICO")
+		_section_header("1 · LECTURAS")
 		var confidence := Diagnosis.confidence(state.tested_tests())
-		_actions_box.add_child(
-			UiTheme.label(
-				"Confianza: %d%% · %s" % [confidence, state.formatted_time()], 12, UiTheme.BROWN
-			)
-		)
+		var evidence_text := "Evidencia %d%% · %s" % [confidence, state.formatted_time()]
+		if Diagnosis.evidence_complete(state.tested_tests()):
+			evidence_text += " · suficiente"
+		_actions_box.add_child(UiTheme.label(evidence_text, 12, UiTheme.BROWN))
 		for test_def in Diagnosis.available_tests(state):
 			var test_id := str(test_def["id"])
 			var tested := state.has_test(test_id)
@@ -427,15 +548,24 @@ func _build_right() -> void:
 			button.disabled = tested or (cash_cost > 0 and state.cash < cash_cost)
 			button.pressed.connect(func() -> void: GameSession.run_test(test_id))
 			_actions_box.add_child(button)
+		_actions_box.add_child(UiTheme.muted("Las pruebas dan datos. La hipótesis la eliges tú."))
 
-		_section_header("2 · HIPÓTESIS")
+		_section_header("2 · TABLERO DE HIPÓTESIS")
 		_actions_box.add_child(UiTheme.muted("Elegir mal cuesta 20 minutos y 3 de reputación."))
-		for candidate in GameSession.content.all_faults():
-			var candidate_button := UiTheme.button(candidate.name.to_upper(), 40)
-			candidate_button.pressed.connect(
-				func() -> void: GameSession.make_diagnosis(candidate.id)
+		if case_model.demanding:
+			_actions_box.add_child(
+				UiTheme.label(
+					(
+						"Cliente exigente: exige 2 pruebas o sustitución."
+						if not Diagnosis.evidence_complete(state.tested_tests())
+						else "Cliente exigente: evidencia suficiente."
+					),
+					11,
+					UiTheme.GOLD
+				)
 			)
-			_actions_box.add_child(candidate_button)
+		for candidate in GameSession.content.all_faults():
+			_actions_box.add_child(_hypothesis_card(candidate))
 		if int(state.active_case.get("wrong_attempts", 0)) > 0:
 			_actions_box.add_child(
 				UiTheme.label(
@@ -507,6 +637,25 @@ func _build_right() -> void:
 		_actions_box.add_child(abandon)
 
 
+func _hypothesis_card(candidate: FaultModel) -> Control:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(
+		"panel", UiTheme.panel_style(Color(0.01, 0.03, 0.015, 0.72), UiTheme.LINE, 1, 3, 7)
+	)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	card.add_child(box)
+	box.add_child(UiTheme.single_label(candidate.name.to_upper(), 13, UiTheme.INK))
+	if not candidate.expected_evidence.is_empty():
+		box.add_child(
+			UiTheme.label("Buscaría: %s" % candidate.expected_evidence[0], 10, UiTheme.BROWN)
+		)
+	var button := UiTheme.button("%s · CONFIRMAR" % candidate.name.to_upper(), 34)
+	button.pressed.connect(func() -> void: GameSession.make_diagnosis(candidate.id))
+	box.add_child(button)
+	return card
+
+
 func _section_header(text: String) -> void:
 	var label := UiTheme.label(text, 14, UiTheme.INK)
 	label.add_theme_constant_override("line_spacing", 0)
@@ -545,6 +694,35 @@ func _on_menu_pressed() -> void:
 func _on_sound_pressed() -> void:
 	Sfx.toggle_muted()
 	_sound_button.text = "SILENCIO" if Sfx.muted else "SONIDO"
+
+
+func _animate_in() -> void:
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	var entries := [
+		{"node": _top_bar, "delay": 0.0},
+		{"node": _left_panel, "delay": 0.05},
+		{"node": _center_column, "delay": 0.10},
+		{"node": _right_panel, "delay": 0.15},
+	]
+	for entry in entries:
+		var panel := entry["node"] as Control
+		if panel == null or not is_instance_valid(panel):
+			continue
+		panel.pivot_offset = panel.size * 0.5
+		panel.modulate.a = 0.0
+		panel.scale = Vector2(0.985, 0.985)
+		var tween := create_tween()
+		tween.tween_interval(float(entry["delay"]))
+		tween.tween_property(panel, "modulate:a", 1.0, 0.22)
+		(
+			tween
+			. parallel()
+			. tween_property(panel, "scale", Vector2.ONE, 0.24)
+			. set_trans(Tween.TRANS_CUBIC)
+			. set_ease(Tween.EASE_OUT)
+		)
 
 
 func _clear(container: Node) -> void:

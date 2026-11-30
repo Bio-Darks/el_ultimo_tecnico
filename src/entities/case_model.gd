@@ -8,6 +8,7 @@ var title: String
 var notes: String
 var budget: int
 var difficulty: int
+var demanding: bool
 
 
 func _init(data: Dictionary) -> void:
@@ -18,3 +19,4 @@ func _init(data: Dictionary) -> void:
 	notes = str(data.get("notes", ""))
 	budget = int(data.get("budget", 0))
 	difficulty = int(data.get("difficulty", 1))
+	demanding = bool(data.get("demanding", false))

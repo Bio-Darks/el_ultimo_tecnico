@@ -29,6 +29,7 @@ func _initialize() -> void:
 			if not session.state.has_active_case():
 				break
 			session.run_test("visual")
+			session.run_test("multimeter")
 			var case_model = session.active_case_model()
 			if case_model == null:
 				break
@@ -43,7 +44,7 @@ func _initialize() -> void:
 				session.close_day()
 				break
 			session.select_part(chosen.quality)
-			session.finish_repair(85.0)
+			session.finish_repair(95.0)
 			if bool(session.state.active_case.get("repair_done", false)):
 				session.deliver_case()
 				played += 1
@@ -67,7 +68,7 @@ func _initialize() -> void:
 			session.start_next_day()
 	print(
 		(
-			"RUN_OVER=%s VICTORY=%s DAY=%d CASH=%d REP=%d COMPLETED=%d"
+			"RUN_OVER=%s VICTORY=%s DAY=%d CASH=%d REP=%d COMPLETED=%d TIPS=%d PERFECT=%d STREAK=%d"
 			% [
 				session.state.run_over,
 				session.state.victory,
@@ -75,6 +76,9 @@ func _initialize() -> void:
 				session.state.cash,
 				session.state.reputation,
 				session.state.completed_cases.size(),
+				session.state.tips_earned,
+				session.state.perfect_repairs,
+				session.state.streak,
 			]
 		)
 	)

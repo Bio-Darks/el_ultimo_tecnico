@@ -8,6 +8,8 @@ signal run_ended
 signal menu_requested
 signal toast_requested(message: String, kind: String)
 signal minigame_requested(minigame_id: String, difficulty: float, tool_bonus: float)
+signal celebration(kind: String, title: String, amount: int)
+signal review_ready(review: Dictionary)
 
 var content: ContentDB
 var state: RunState
@@ -128,14 +130,16 @@ func run_test(test_id: String) -> void:
 	if cash_cost > 0:
 		state.add_cash(-cash_cost)
 	var fault := active_fault()
-	state.add_test(test_id, Diagnosis.clue_for(fault, test_id))
+	state.add_test(
+		test_id, Diagnosis.clue_for(fault, test_id), Diagnosis.readings_for(fault, test_id)
+	)
 	Sfx.play("click")
 	_persist()
 	emit_signal("state_changed")
 	if state.time_minutes > GameData.DAY_CLOSE_MINUTES:
 		_toast("El taller está cerrado. Puedes terminar o cerrar el día.", "warning")
 	else:
-		_toast("Prueba realizada: -%d min." % cost, "info")
+		_toast("Lecturas registradas: -%d min. La interpretación es tuya." % cost, "info")
 
 
 func make_diagnosis(fault_id: String) -> void:
@@ -217,16 +221,24 @@ func finish_repair(score: float) -> void:
 	var quality := str(state.active_case.get("part_quality", ""))
 	var part := content.get_part(fault.part_id, quality)
 	var result := Repair.outcome(score, part, rng)
+	var perfect := Rewards.is_perfect(result)
 	state.advance_time(int(result.get("time", 0)))
 	state.add_reputation(int(result.get("reputation", 0)))
 	state.set_repair_result(score, result)
-	if bool(result.get("success", false)):
-		Sfx.play("success")
+	var success := bool(result.get("success", false))
+	if success and score > float(state.day_stats.get("best_score", 0.0)):
+		state.day_stats["best_score"] = clampf(score, 0.0, 100.0)
+	if success:
+		Sfx.play("perfect" if perfect else "success")
+		if perfect:
+			emit_signal("celebration", "perfect", "PERFECTO", int(round(score)))
+		else:
+			emit_signal("celebration", "repair_success", str(result.get("message", "")), 0)
 	else:
-		Sfx.play("error")
-	_toast(
-		str(result.get("message", "")), "success" if bool(result.get("success", false)) else "error"
-	)
+		state.streak = 0
+		Sfx.play("glitch")
+		emit_signal("celebration", "repair_failure", str(result.get("message", "")), 0)
+	_toast(str(result.get("message", "")), "success" if success else "error")
 	_persist()
 	emit_signal("state_changed")
 	_check_failure()
@@ -240,24 +252,64 @@ func deliver_case() -> void:
 	var case_model := active_case_model()
 	if case_model == null:
 		return
-	var reputation_change := Repair.delivery_reputation(state)
-	state.add_cash(case_model.budget)
-	state.add_reputation(reputation_change)
+	var result: Dictionary = state.active_case.get("repair_result", {})
+	var client := active_client()
+	var claim := Rewards.claim_for(state, case_model)
+	var tip := Rewards.tip_for(state, result, claim)
+	var review := Rewards.review_for(state, case_model, client, result, tip, claim)
+	var payment := int(review.get("payment", case_model.budget))
+	var reputation_base := Repair.delivery_reputation(state)
+	var reputation_total := reputation_base + int(review.get("reputation_delta", 0))
+	state.add_cash(payment + tip)
+	state.add_reputation(reputation_total)
+	var repair_score := float(state.active_case.get("repair_score", 0.0))
+	state.record_delivery(tip, Rewards.is_perfect(result), repair_score, not claim)
+	review["streak"] = state.streak
+	review["reputation_total"] = reputation_total
+	review["cash_total"] = payment + tip
+	state.last_review = review
 	state.complete_active_case()
-	Sfx.play("success")
-	_toast("Entregado. +$%d · Reputación %+d." % [case_model.budget, reputation_change], "success")
+	Sfx.play("cash")
+	if claim:
+		_toast(
+			(
+				"Diagnóstico incompleto: el cliente descuenta parte del pago. +$%d (%+d rep)."
+				% [payment + tip, reputation_total]
+			),
+			"error"
+		)
+	else:
+		_toast(
+			"Entregado. +$%d · propina $%d · reputación %+d." % [payment, tip, reputation_total],
+			"success"
+		)
 	_persist()
 	emit_signal("state_changed")
+	_emit_delivery_feedback(claim, tip, state.streak, payment)
+	emit_signal("review_ready", review)
 	_check_failure()
+
+
+func _emit_delivery_feedback(claim: bool, tip: int, streak: int, payment: int) -> void:
+	if claim:
+		emit_signal("celebration", "claim", "DIAGNÓSTICO INCOMPLETO", 0)
+		return
+	if tip > 0:
+		emit_signal("celebration", "tip", "PROPINA +$%d" % tip, tip)
+	else:
+		emit_signal("celebration", "delivery", "ENTREGADO", payment)
+	if streak >= 2:
+		emit_signal("celebration", "streak", "RACHA x%d" % streak, streak)
 
 
 func abandon_case() -> void:
 	if not _can_act() or not state.has_active_case():
 		return
 	state.add_reputation(-5)
+	state.streak = 0
 	state.expire_active_case()
 	Sfx.play("error")
-	_toast("Encargo abandonado. -5 reputación.", "error")
+	_toast("Encargo abandonado. -5 reputación y racha a cero.", "error")
 	_persist()
 	emit_signal("state_changed")
 	_check_failure()
@@ -268,6 +320,7 @@ func close_day() -> void:
 		return
 	if state.has_active_case():
 		state.add_reputation(-5)
+		state.streak = 0
 		state.expire_active_case()
 	var overtime := state.overtime_minutes()
 	if overtime > 0:

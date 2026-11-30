@@ -19,7 +19,7 @@ func _ready() -> void:
 
 func _build() -> void:
 	var background := ColorRect.new()
-	background.color = UiTheme.PAPER
+	background.color = Color(0, 0, 0, 0.62)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
@@ -28,7 +28,7 @@ func _build() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 
-	var panel := UiTheme.panel(UiTheme.PAPER_LIGHT, UiTheme.INK, 2, 12, 28)
+	var panel := UiTheme.panel()
 	panel.custom_minimum_size = Vector2(800, 540)
 	center.add_child(panel)
 

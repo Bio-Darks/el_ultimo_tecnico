@@ -3,7 +3,6 @@ extends Control
 
 signal exit_to_menu
 
-var _schematic: SchematicView
 var _left_box: VBoxContainer
 var _clue_box: VBoxContainer
 var _actions_box: VBoxContainer
@@ -27,7 +26,7 @@ func _ready() -> void:
 
 func _build() -> void:
 	var background := ColorRect.new()
-	background.color = UiTheme.PAPER
+	background.color = Color(0, 0, 0, 0)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
@@ -58,7 +57,8 @@ func _build() -> void:
 func _build_top_bar() -> Control:
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override(
-		"panel", UiTheme.panel_style(UiTheme.PAPER_LIGHT, UiTheme.INK, 2, 10, 12)
+		"panel",
+		UiTheme.panel_style(UiTheme.with_alpha(UiTheme.PAPER_LIGHT, 0.90), UiTheme.LINE, 1, 3, 10)
 	)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
@@ -105,7 +105,8 @@ func _build_left_panel() -> Control:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(314, 0)
 	panel.add_theme_stylebox_override(
-		"panel", UiTheme.panel_style(UiTheme.PAPER_LIGHT, UiTheme.INK, 2, 10, 14)
+		"panel",
+		UiTheme.panel_style(UiTheme.with_alpha(UiTheme.PAPER_LIGHT, 0.84), UiTheme.LINE, 1, 3, 12)
 	)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
@@ -126,37 +127,45 @@ func _build_left_panel() -> Control:
 
 
 func _build_center_panel() -> Control:
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(
-		"panel", UiTheme.panel_style(UiTheme.PAPER_LIGHT, UiTheme.INK, 2, 10, 12)
+	var center := VBoxContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.add_theme_constant_override("separation", 6)
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override(
+		"panel", UiTheme.panel_style(Color(0, 0, 0, 0.42), UiTheme.LINE, 1, 2, 6)
 	)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	panel.add_child(box)
-	box.add_child(UiTheme.kicker("BANCO DE TRABAJO"))
-	_schematic = SchematicView.new()
-	_schematic.custom_minimum_size = Vector2(0, 340)
-	_schematic.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_schematic.setup(GameSession.content.device)
-	box.add_child(_schematic)
-	box.add_child(UiTheme.kicker("PISTAS"))
+	header.add_child(UiTheme.kicker("BANCO DE TRABAJO · MIRA EL DISPOSITIVO"))
+	center.add_child(header)
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(gap)
+	var clue_panel := PanelContainer.new()
+	clue_panel.add_theme_stylebox_override(
+		"panel", UiTheme.panel_style(Color(0, 0, 0, 0.72), UiTheme.LINE, 1, 2, 8)
+	)
+	var clue_stack := VBoxContainer.new()
+	clue_stack.add_theme_constant_override("separation", 4)
+	clue_panel.add_child(clue_stack)
+	clue_stack.add_child(UiTheme.kicker("PISTAS"))
 	var clue_scroll := ScrollContainer.new()
-	clue_scroll.custom_minimum_size = Vector2(0, 116)
+	clue_scroll.custom_minimum_size = Vector2(0, 104)
 	clue_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(clue_scroll)
+	clue_stack.add_child(clue_scroll)
 	_clue_box = VBoxContainer.new()
 	_clue_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_clue_box.add_theme_constant_override("separation", 5)
+	_clue_box.add_theme_constant_override("separation", 4)
 	clue_scroll.add_child(_clue_box)
-	return panel
+	center.add_child(clue_panel)
+	return center
 
 
 func _build_right_panel() -> Control:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(346, 0)
 	panel.add_theme_stylebox_override(
-		"panel", UiTheme.panel_style(UiTheme.PAPER_LIGHT, UiTheme.INK, 2, 10, 14)
+		"panel",
+		UiTheme.panel_style(UiTheme.with_alpha(UiTheme.PAPER_LIGHT, 0.84), UiTheme.LINE, 1, 3, 12)
 	)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
@@ -272,7 +281,8 @@ func _queue_card(case_model: CaseModel) -> Control:
 		return Control.new()
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override(
-		"panel", UiTheme.panel_style(UiTheme.PAPER_LIGHT, UiTheme.LINE, 1, 8, 10)
+		"panel",
+		UiTheme.panel_style(UiTheme.with_alpha(UiTheme.PAPER_LIGHT, 0.85), UiTheme.LINE, 1, 3, 8)
 	)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -298,7 +308,7 @@ func _queue_card(case_model: CaseModel) -> Control:
 func _ticket_panel(case_model: CaseModel, client: ClientModel, fault: FaultModel) -> Control:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override(
-		"panel", UiTheme.panel_style(Color("f7eeda"), UiTheme.GOLD, 2, 8, 12)
+		"panel", UiTheme.panel_style(Color(0.04, 0.055, 0.03, 0.92), UiTheme.GOLD, 1, 3, 10)
 	)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -331,7 +341,6 @@ func _build_center() -> void:
 	_clear(_clue_box)
 	var state := GameSession.state
 	if not state.has_active_case():
-		_schematic.clear_case()
 		var hint := (
 			"Selecciona un encargo para inspeccionar el dispositivo. "
 			+ "Cada prueba cuesta tiempo; equivocarse también."
@@ -341,9 +350,7 @@ func _build_center() -> void:
 	var case_model := GameSession.active_case_model()
 	var fault := GameSession.active_fault()
 	if case_model == null or fault == null:
-		_schematic.clear_case()
 		return
-	_schematic.set_case(case_model, fault)
 	var confidence := Diagnosis.confidence(state.tested_tests())
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)

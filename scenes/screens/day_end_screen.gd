@@ -17,7 +17,7 @@ func _ready() -> void:
 
 func _build() -> void:
 	var background := ColorRect.new()
-	background.color = UiTheme.PAPER
+	background.color = Color(0, 0, 0, 0.62)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
@@ -26,7 +26,7 @@ func _build() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 
-	var panel := UiTheme.panel(UiTheme.PAPER_LIGHT, UiTheme.INK, 2, 12, 24)
+	var panel := UiTheme.panel()
 	panel.custom_minimum_size = Vector2(860, 600)
 	center.add_child(panel)
 
@@ -102,7 +102,7 @@ func refresh() -> void:
 func _event_card(event: EventModel) -> Control:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override(
-		"panel", UiTheme.panel_style(Color("f7eeda"), UiTheme.GOLD, 2, 10, 16)
+		"panel", UiTheme.panel_style(Color(0.04, 0.055, 0.03, 0.92), UiTheme.GOLD, 1, 3, 14)
 	)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)

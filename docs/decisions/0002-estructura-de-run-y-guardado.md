@@ -1,6 +1,6 @@
 # ADR 0002 — Estructura de run y guardado
 
-- Estado: propuesta
+- Estado: aceptada
 - Fecha: 2026-11-29
 
 ## Contexto

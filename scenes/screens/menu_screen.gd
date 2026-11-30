@@ -17,7 +17,7 @@ func _ready() -> void:
 
 func _build() -> void:
 	var background := ColorRect.new()
-	background.color = UiTheme.PAPER
+	background.color = Color(0, 0, 0, 0.55)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
@@ -90,34 +90,9 @@ func _build() -> void:
 	var footer := UiTheme.label("v0.1 · Godot 4.7.2 · 1280x720 horizontal", 12, UiTheme.BROWN)
 	left.add_child(footer)
 
-	var right := PanelContainer.new()
-	right.custom_minimum_size = Vector2(440, 0)
-	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.add_theme_stylebox_override(
-		"panel", UiTheme.panel_style(UiTheme.PAPER_LIGHT, UiTheme.INK, 2, 12, 18)
-	)
-	columns.add_child(right)
-
-	var right_box := VBoxContainer.new()
-	right_box.add_theme_constant_override("separation", 12)
-	right.add_child(right_box)
-	right_box.add_child(UiTheme.kicker("HOJA DE TALLER · NOVA 7"))
-
-	var schematic := SchematicView.new()
-	schematic.custom_minimum_size = Vector2(0, 500)
-	schematic.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	schematic.setup(GameSession.content.device)
-	right_box.add_child(schematic)
-
-	var quote := PanelContainer.new()
-	quote.add_theme_stylebox_override(
-		"panel", UiTheme.stylebox(UiTheme.with_alpha(UiTheme.GOLD, 0.10), UiTheme.GOLD, 1, 8, 12)
-	)
-	var quote_label := UiTheme.label(
-		"«Si no lo arreglas, mañana no curro.»\n— Mara, reparto nocturno", 14, UiTheme.BROWN
-	)
-	quote.add_child(quote_label)
-	right_box.add_child(quote)
+	var room_spacer := Control.new()
+	room_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(room_spacer)
 
 	_build_help_overlay()
 	_build_new_run_dialog()
@@ -154,7 +129,7 @@ func _build_help_overlay() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_help_overlay.add_child(center)
 
-	var panel := UiTheme.panel(UiTheme.PAPER_LIGHT, UiTheme.INK, 2, 12, 24)
+	var panel := UiTheme.panel()
 	panel.custom_minimum_size = Vector2(760, 0)
 	center.add_child(panel)
 

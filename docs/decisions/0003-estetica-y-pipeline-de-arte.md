@@ -1,6 +1,6 @@
 # ADR 0003 — Estética y pipeline de arte
 
-- Estado: propuesta
+- Estado: reemplazada por 0004
 - Fecha: 2026-11-29
 
 ## Contexto

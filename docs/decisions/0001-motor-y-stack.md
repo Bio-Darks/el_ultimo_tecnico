@@ -1,6 +1,6 @@
 # ADR 0001 — Motor y stack
 
-- Estado: propuesta
+- Estado: aceptada
 - Fecha: 2026-11-29
 
 ## Contexto

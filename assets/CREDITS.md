@@ -2,15 +2,21 @@
 
 Todo asset de terceros debe registrarse aquí antes de usarse. Sin autor, fuente y licencia no se incluye.
 
-## Plantilla
+## Herramientas de desarrollo
 
-| Asset | Autor | Fuente | Licencia | Modificaciones |
+| Herramienta | Autor | Fuente | Licencia | Uso |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| Godot Engine 4.7.2 | Godot Engine contributors | https://godotengine.org | MIT | Motor del juego |
+| gdUnit4 6.2.3 | Mike Schulze y contributors | https://github.com/godot-gdunit-labs/gdUnit4 | MIT | Pruebas; addon de desarrollo en `addons/gdUnit4` |
+| gdtoolkit 4.5.0 | Pawel Lampe | https://github.com/Scony/godot-gdscript-toolkit | MIT | Lint y formato; `.venv` local, no se distribuye |
 
-## Assets actuales
+## Arte y audio
 
-No hay assets de terceros todavía. El proyecto no usa marcas reales ni recursos con derechos protegidos.
+- **Geometría**: procedural en Godot (`BoxMesh`, `PlaneMesh`, `CylinderMesh`). No hay modelos externos.
+- **Texturas**: generadas en código con `Image`/`ImageTexture` (yeso, azulejo, madera, metal, placa, CRT, pantalla, póster, alfombrilla, plástico y hormigón).
+- **Shaders**: originales del proyecto (`ps1_material`, `ps1_post`, `crt_overlay`).
+- **SFX**: tonos y ruido generados en código con `AudioStreamWAV`. No hay samples externos.
+- **Fuente de UI**: `SystemFont` con Consolas / Courier New / monoespaciada del sistema. **No se distribuye**; para publicar hay que empaquetar una fuente OFL y acreditarla.
 
 ## Reglas
 
@@ -18,3 +24,8 @@ No hay assets de terceros todavía. El proyecto no usa marcas reales ni recursos
 - Guardar una copia de la licencia o el enlace estable en este archivo.
 - Registrar cualquier modificación relevante.
 - No usar logos, nombres o diseños de Apple, Samsung, Sony, Nintendo u otras marcas.
+- No se usan recursos con derechos protegidos.
+
+## Estado
+
+No hay assets externos de arte ni audio en el MVP. Las marcas y dispositivos son ficticios.

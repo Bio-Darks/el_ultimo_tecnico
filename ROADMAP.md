@@ -2,61 +2,73 @@
 
 ## Visión
 
-Un roguelite de reparación de equipos donde el taller es el campo de batalla: diagnosticar con información incompleta, decidir qué piezas usar y reparar con las manos. El objetivo es que cada encargo sea una pequeña historia y cada semana una run con decisiones irreversibles.
+Un roguelite de reparación en **3D PS1 / terror analógico**. El taller es un espacio liminal: poca luz, CRT, lluvia, cables y dispositivos que no deberían funcionar. La tensión es diagnosticar con información incompleta y decidir cuánto arriesgas por margen, sin que el juego se sienta como un formulario sobre un fondo 3D.
 
 ## Estado actual
 
-- Concepto, nombre y alcance debatidos y aprobados.
-- Documentación inicial y ADR en curso.
-- Sin código de juego todavía.
+- **MVP 3D jugable (v0.2.0)**: run completa de 3 días, mundo procedural, terminal CRT, guardado y 32 pruebas de core/contenido.
+- El prototipo 2D completo está conservado en la rama `prototype/2d-manual`.
+- Limitaciones conocidas del MVP: UI 2D flotante sobre el mundo 3D, sin animaciones; síntomas demasiado obvios; falta feedback a corto plazo.
+- Desktop verificado; Android no probado.
 
 ## Hitos
 
-### v0.1 — Rebanada jugable de 3 días (~25-30 min)
+### v0.1 — Prototipo 2D (rama `prototype/2d-manual`)
 
-**Objetivo:** validar el bucle completo en escritorio, con una run corta y guardado.
+- [x] Run de 3 días, 8 casos, 4 averías
+- [x] Diagnóstico, economía, reputación, tienda y eventos
+- [x] Tres minijuegos 2D
+- [x] Guardado y reanudación
+- [x] 32 pruebas de core/contenido
+- [x] Estética de manual de servicio
 
-- [x] Concepto, nombre y alcance acordados
-- [x] Documentación inicial y ADR
-- [ ] Scaffold de Godot 4.7.2 y estructura del proyecto
-- [ ] Core puro: reloj, economía, reputación y estado de run
-- [ ] Definiciones data-driven: dispositivo, averías, piezas, clientes y casos
-- [ ] 4 averías: pantalla, batería, puerto de carga y oxidación
-- [ ] 3 minijuegos: calor/despegue, tornillos/conector y limpieza
-- [ ] 6-8 casos escritos a mano con variantes
-- [ ] Diagnóstico: inspección visual, multímetro y prueba por sustitución
-- [ ] Bucle diario de 3 días con 2-3 encargos por día
-- [ ] Presupuesto, piezas originales/compatibles/usadas y reputación
-- [ ] 3 mejoras de herramienta y 3 eventos
-- [ ] UI de ticket, banco de trabajo y entrega
-- [ ] Guardado y reanudación tras cada acción importante
-- [ ] 1 desbloqueo persistente al terminar la run
-- [ ] Pruebas del core y validación de contenido
-- [ ] Verificación en escritorio con emulación táctil
-- [ ] Tag `v0.1.0`
+### v0.2 — MVP 3D PS1
 
-### v0.2 — Semana completa y meta-progresión
+- [x] Pivote a 3D PS1 / terror analógico (ADR 0004)
+- [x] Habitación, banco, teléfono, CRT, herramientas y luces procedurales
+- [x] Postproceso PS1: pixelado, dithering, scanlines, ruido y viñeta
+- [x] UI CRT
+- [x] Integración del mundo 3D con el bucle de la run
+- [x] Run de 3 días completa, guardado y meta
+- [x] Pruebas de core/contenido y scripts de humo
+- [x] Capturas de verificación
 
-- [ ] 5 días y 45-60 minutos por run
-- [ ] 10-12 casos y 5 eventos
-- [ ] Más averías, piezas y herramientas
-- [ ] Árbol de desbloqueos y progresión persistente
-- [ ] Balanceo y opciones de accesibilidad
-- [ ] Migración de guardados
+### v0.3 — Sentir el taller (objetivos de feedback, pendiente de priorizar)
 
-### v0.3 — Android
+**Problema 1: el 3D y el 2D no se sienten integrados.**
+- [ ] Sustituir los paneles flotantes por una terminal CRT renderizada en el mundo 3D (SubViewport sobre la pantalla del monitor) o por una UI diegética equivalente.
+- [ ] Animaciones: arranque del monitor, texto que se escribe, parpadeo, transiciones de cámara, teléfono que gira/se levanta, herramientas que se mueven.
+- [ ] Cámara con micro-movimiento, respiración y enfoque al teléfono/CRT.
+- [ ] Partículas de polvo, humo y chispas; feedback de sonido para cada interacción.
 
-- [ ] Export APK/AAB
-- [ ] Prueba en dispositivo o emulador
-- [ ] Safe areas, rendimiento y batería
-- [ ] Ajustes táctiles
+**Problema 2: el diagnóstico es demasiado obvio.**
+- [ ] Síntomas ambiguos y solapados entre averías (no cargar puede ser puerto, batería, placa u oxidación).
+- [ ] Pruebas con datos, no con respuestas: voltajes, continuidad, consumo, térmica y respuesta táctil.
+- [ ] Causas secundarias ocultas y clientes que no cuentan toda la verdad.
+- [ ] Tablero de hipótesis con probabilidades, descarte de pruebas y coste de equivocarse.
+- [ ] Eliminar las pistas que resuelven el caso al 99%.
+
+**Problema 3: falta dopamina.**
+- [ ] Bonus por reparación perfecta y por diagnóstico sin pruebas innecesarias.
+- [ ] Propinas, reseñas y rachas; reacciones de clientes.
+- [ ] Animación de caja registradora, sellos, partículas y screen shake.
+- [ ] Revelación de desbloqueos con más ceremonia y una pantalla de resumen diario.
+- [ ] Antes/después del dispositivo y momentos de "clic" satisfactorios.
+
+### v0.4 — Android
+
+- [ ] Export APK/AAB y prueba en dispositivo
+- [ ] Cámara táctil, interacción por toque y UI para dedos
+- [ ] Rendimiento, batería y safe areas
+- [ ] Ajustes de accesibilidad y dificultad
 
 ### v1.0 — Lanzamiento
 
 - [ ] Más dispositivos: portátil, consola y mando
-- [ ] Contenido y narrativa completos
-- [ ] Audio, pulido y accesibilidad
-- [ ] Documentación y licencias cerradas
+- [ ] Más averías, piezas, clientes y arcos narrativos
+- [ ] Audio ambiental y música con licencia clara
+- [ ] Fuente OFL empaquetada y licencias cerradas
+- [ ] Contenido y balance completos
 
 ## Backlog (ideas aprobadas, sin fecha)
 
@@ -64,17 +76,16 @@ Nada aprobado todavía. Las ideas nuevas entran primero en "Ideas en debate".
 
 ## Ideas en debate (NO implementar)
 
-- Árbol de meta-progresión: tamaño y tipo (herramientas, manuales, clientes).
-- Clientes recurrentes y pequeños arcos narrativos.
-- Modo tranquilo sin temporizador o con timers ajustables.
-- Desafío diario o modo endless.
-- Personalización del taller.
-- Más dispositivos y verbos de reparación.
-- Localización a inglés.
+- **UI diegética**: CRT con SubViewport vs terminal en pantalla completa vs híbrido con un HUD mínimo.
+- **Diagnóstico**: tablero de hipótesis probabilístico vs minijuego de multímetro vs sistema de preguntas al cliente.
+- **Dopamina**: propinas/reseñas vs combos vs desbloqueos tipo máquina tragaperras.
+- **Minijuegos 3D**: nivel de simulación y libertad de cámara.
+- **Narrativa**: clientes recurrentes, edificio que cambia, radio que transmite pistas.
+- **Modo tranquilo** sin temporizador.
 
 ## Descartado
 
-- **Marcas reales** (Apple, Samsung, Sony, etc.): riesgo legal y envejecimiento. Se usan marcas ficticias.
-- **3D**: no aporta al concepto y encarece arte, UI y rendimiento móvil.
-- **Multijugador**: fuera de alcance; el juego es de un solo técnico.
-- **Combate o acción**: el conflicto es técnico y económico, no físico.
+- **2D manual de servicio como dirección principal**: se conserva como prototipo en la rama `prototype/2d-manual`; la dirección actual es 3D PS1.
+- **3D caminable**: se eligió cámara fija en el banco para concentrar el arte y reducir alcance.
+- **Marcas reales**: riesgo legal; se usan dispositivos y clientes ficticios.
+- **Multijugador**: fuera de alcance.

@@ -52,9 +52,14 @@ generan capturas en `screenshots/` (ignorada por Git).
 # Guardar/reanudar en el cierre de día
 & $env:GODOT_BIN --headless --path . -s scripts/smoke_resume.gd
 
-# Capturas visuales (requiere ventana; guarda en screenshots/)
+# Captura del prototipo 3D aislado
+& $env:GODOT_BIN --path . -s scripts/capture_3d.gd
+
+# Capturas visuales del juego completo (requiere ventana; guarda en screenshots/)
 & $env:GODOT_BIN --path . -s scripts/capture_screens.gd
 ```
 
 Los scripts de humo no sustituyen a las pruebas de `tests/`: son comprobaciones
-de integración para detectar regresiones de flujo y de UI.
+de integración para detectar regresiones de flujo y de UI. En el MVP 3D, los
+minijuegos que ejercita `smoke_ui` siguen siendo los overlays 2D actuales; se
+actualizarán cuando los minijuegos pasen al banco 3D.

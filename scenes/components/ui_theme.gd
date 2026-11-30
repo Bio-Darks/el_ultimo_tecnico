@@ -1,16 +1,16 @@
 class_name UiTheme
 extends RefCounted
 
-const PAPER := Color("f4ebd8")
-const PAPER_LIGHT := Color("fbf6e8")
-const INK := Color("1f3a5f")
-const INK_SOFT := Color("405a78")
-const RED := Color("c84b31")
-const GREEN := Color("3f7d5a")
-const BROWN := Color("7a6450")
-const GRAPHITE := Color("2b2b2b")
-const LINE := Color("8a9bb0")
-const GOLD := Color("b8860b")
+const PAPER := Color(0.010, 0.020, 0.014)
+const PAPER_LIGHT := Color(0.022, 0.048, 0.031)
+const INK := Color(0.55, 1.0, 0.65)
+const INK_SOFT := Color(0.30, 0.68, 0.42)
+const RED := Color(1.0, 0.27, 0.20)
+const GREEN := Color(0.25, 0.95, 0.50)
+const BROWN := Color(0.58, 0.72, 0.42)
+const GRAPHITE := Color(0.015, 0.020, 0.016)
+const LINE := Color(0.08, 0.32, 0.16)
+const GOLD := Color(1.0, 0.68, 0.22)
 
 
 static func with_alpha(color: Color, alpha: float) -> Color:
@@ -19,50 +19,55 @@ static func with_alpha(color: Color, alpha: float) -> Color:
 
 static func make_theme() -> Theme:
 	var theme := Theme.new()
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Consolas", "Courier New", "monospace"])
+	theme.default_font = font
 	theme.default_font_size = 16
 
 	theme.set_color("font_color", "Label", INK)
 	theme.set_font_size("font_size", "Label", 16)
 	theme.set_color("font_color", "RichTextLabel", INK)
 	theme.set_color("font_color", "Button", INK)
-	theme.set_color("font_hover_color", "Button", RED)
-	theme.set_color("font_pressed_color", "Button", PAPER_LIGHT)
-	theme.set_color("font_disabled_color", "Button", with_alpha(INK, 0.35))
-	theme.set_font_size("font_size", "Button", 15)
-	theme.set_stylebox("normal", "Button", stylebox(PAPER_LIGHT, LINE, 1, 6, 10))
-	theme.set_stylebox("hover", "Button", stylebox(Color("f7eeda"), RED, 1, 6, 10))
-	theme.set_stylebox("pressed", "Button", stylebox(INK, INK, 1, 6, 10))
+	theme.set_color("font_hover_color", "Button", GREEN)
+	theme.set_color("font_pressed_color", "Button", GRAPHITE)
+	theme.set_color("font_disabled_color", "Button", with_alpha(INK, 0.28))
+	theme.set_font_size("font_size", "Button", 14)
+	theme.set_stylebox("normal", "Button", stylebox(PAPER_LIGHT, LINE, 1, 2, 9))
+	theme.set_stylebox("hover", "Button", stylebox(Color(0.035, 0.08, 0.045), GREEN, 1, 2, 9))
+	theme.set_stylebox("pressed", "Button", stylebox(GREEN, GREEN, 1, 2, 9))
 	theme.set_stylebox(
-		"disabled", "Button", stylebox(Color("e8dfcf"), with_alpha(LINE, 0.4), 1, 6, 10)
+		"disabled", "Button", stylebox(Color(0.02, 0.03, 0.022), with_alpha(LINE, 0.5), 1, 2, 9)
 	)
-	theme.set_stylebox("focus", "Button", stylebox(Color(0, 0, 0, 0), RED, 2, 6, 0))
+	theme.set_stylebox("focus", "Button", stylebox(Color(0, 0, 0, 0), GREEN, 1, 2, 0))
 
 	theme.set_stylebox("panel", "PanelContainer", panel_style())
 	theme.set_stylebox("panel", "Panel", panel_style())
 	theme.set_stylebox("panel", "PopupPanel", panel_style())
-	theme.set_stylebox("panel", "AcceptDialog", panel_style(PAPER_LIGHT, INK, 2, 12, 20))
-	theme.set_stylebox("panel", "ConfirmationDialog", panel_style(PAPER_LIGHT, INK, 2, 12, 20))
+	theme.set_stylebox("panel", "AcceptDialog", panel_style(PAPER_LIGHT, LINE, 1, 3, 16))
+	theme.set_stylebox("panel", "ConfirmationDialog", panel_style(PAPER_LIGHT, LINE, 1, 3, 16))
 
 	theme.set_stylebox("separator", "HSeparator", stylebox(LINE, Color(0, 0, 0, 0), 0, 0, 0))
 	theme.set_constant("separation", "HSeparator", 1)
 	theme.set_stylebox(
-		"separator", "VSeparator", stylebox(with_alpha(LINE, 0.5), Color(0, 0, 0, 0), 0, 0, 0)
+		"separator", "VSeparator", stylebox(with_alpha(LINE, 0.7), Color(0, 0, 0, 0), 0, 0, 0)
 	)
 
-	theme.set_stylebox("background", "ProgressBar", stylebox(Color("e6dcc9"), LINE, 1, 4, 0))
-	theme.set_stylebox("fill", "ProgressBar", stylebox(GREEN, GREEN, 0, 4, 0))
+	theme.set_stylebox(
+		"background", "ProgressBar", stylebox(Color(0.008, 0.02, 0.012), LINE, 1, 1, 0)
+	)
+	theme.set_stylebox("fill", "ProgressBar", stylebox(GREEN, GREEN, 0, 1, 0))
 	theme.set_color("font_color", "ProgressBar", INK)
-	theme.set_font_size("font_size", "ProgressBar", 12)
+	theme.set_font_size("font_size", "ProgressBar", 11)
 
-	theme.set_constant("separation", "BoxContainer", 10)
-	theme.set_constant("separation", "VBoxContainer", 10)
-	theme.set_constant("separation", "HBoxContainer", 12)
-	theme.set_constant("separation", "GridContainer", 10)
+	theme.set_constant("separation", "BoxContainer", 8)
+	theme.set_constant("separation", "VBoxContainer", 8)
+	theme.set_constant("separation", "HBoxContainer", 10)
+	theme.set_constant("separation", "GridContainer", 8)
 
-	theme.set_stylebox("scroll", "VScrollBar", stylebox(Color("e6dcc9"), LINE, 1, 4, 0))
-	theme.set_stylebox("grabber", "VScrollBar", stylebox(LINE, LINE, 0, 4, 0))
-	theme.set_stylebox("grabber_highlight", "VScrollBar", stylebox(INK_SOFT, INK_SOFT, 0, 4, 0))
-	theme.set_stylebox("grabber_pressed", "VScrollBar", stylebox(INK, INK, 0, 4, 0))
+	theme.set_stylebox("scroll", "VScrollBar", stylebox(Color(0.008, 0.02, 0.012), LINE, 1, 1, 0))
+	theme.set_stylebox("grabber", "VScrollBar", stylebox(LINE, LINE, 0, 1, 0))
+	theme.set_stylebox("grabber_highlight", "VScrollBar", stylebox(INK_SOFT, INK_SOFT, 0, 1, 0))
+	theme.set_stylebox("grabber_pressed", "VScrollBar", stylebox(GREEN, GREEN, 0, 1, 0))
 
 	return theme
 
@@ -71,8 +76,8 @@ static func stylebox(
 	bg: Color,
 	border: Color = Color.TRANSPARENT,
 	border_width: int = 0,
-	radius: int = 8,
-	margin: int = 12
+	radius: int = 2,
+	margin: int = 10
 ) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = bg
@@ -93,17 +98,13 @@ static func stylebox(
 
 
 static func panel_style(
-	bg: Color = PAPER_LIGHT,
-	border: Color = INK,
-	border_width: int = 2,
-	radius: int = 10,
-	margin: int = 16
+	bg: Color = Color(0.015, 0.035, 0.022, 0.92),
+	border: Color = LINE,
+	border_width: int = 1,
+	radius: int = 3,
+	margin: int = 12
 ) -> StyleBoxFlat:
-	var style := stylebox(bg, border, border_width, radius, margin)
-	style.shadow_color = Color(0, 0, 0, 0.10)
-	style.shadow_size = 4
-	style.shadow_offset = Vector2(0, 2)
-	return style
+	return stylebox(bg, border, border_width, radius, margin)
 
 
 static func label(text: String, font_size: int = 16, color: Color = INK) -> Label:
@@ -122,22 +123,18 @@ static func single_label(text: String, font_size: int = 16, color: Color = INK) 
 
 
 static func title(text: String, font_size: int = 32, color: Color = INK) -> Label:
-	var result := label(text, font_size, color)
-	result.add_theme_constant_override("outline_size", 0)
-	return result
+	return label(text, font_size, color)
 
 
 static func kicker(text: String) -> Label:
-	var result := label(text.to_upper(), 12, RED)
-	result.add_theme_constant_override("line_spacing", 0)
-	return result
+	return label(text.to_upper(), 11, RED)
 
 
 static func muted(text: String) -> Label:
-	return label(text, 14, BROWN)
+	return label(text, 13, INK_SOFT)
 
 
-static func button(text: String, height: int = 44) -> Button:
+static func button(text: String, height: int = 40) -> Button:
 	var result := Button.new()
 	result.text = text
 	result.custom_minimum_size = Vector2(0, height)
@@ -147,43 +144,41 @@ static func button(text: String, height: int = 44) -> Button:
 	return result
 
 
-static func primary_button(text: String, height: int = 50) -> Button:
+static func primary_button(text: String, height: int = 46) -> Button:
 	var result := button(text, height)
-	result.add_theme_stylebox_override("normal", stylebox(INK, INK, 1, 6, 10))
+	result.add_theme_stylebox_override("normal", stylebox(GREEN, GREEN, 1, 2, 9))
 	result.add_theme_stylebox_override(
-		"hover", stylebox(Color("2a4a73"), Color("2a4a73"), 1, 6, 10)
+		"hover", stylebox(Color(0.45, 1.0, 0.58), Color(0.45, 1.0, 0.58), 1, 2, 9)
 	)
-	result.add_theme_stylebox_override("pressed", stylebox(RED, RED, 1, 6, 10))
-	result.add_theme_stylebox_override("focus", stylebox(Color(0, 0, 0, 0), RED, 2, 6, 0))
+	result.add_theme_stylebox_override("pressed", stylebox(Color(0.10, 0.55, 0.24), GREEN, 1, 2, 9))
+	result.add_theme_stylebox_override("focus", stylebox(Color(0, 0, 0, 0), GREEN, 1, 2, 0))
 	result.add_theme_stylebox_override(
-		"disabled", stylebox(Color("e8dfcf"), with_alpha(INK, 0.30), 1, 6, 10)
+		"disabled", stylebox(Color(0.02, 0.04, 0.025), with_alpha(LINE, 0.6), 1, 2, 9)
 	)
-	result.add_theme_color_override("font_color", PAPER_LIGHT)
-	result.add_theme_color_override("font_hover_color", PAPER_LIGHT)
-	result.add_theme_color_override("font_pressed_color", PAPER_LIGHT)
-	result.add_theme_color_override("font_disabled_color", with_alpha(INK, 0.75))
+	result.add_theme_color_override("font_color", GRAPHITE)
+	result.add_theme_color_override("font_hover_color", GRAPHITE)
+	result.add_theme_color_override("font_pressed_color", GRAPHITE)
+	result.add_theme_color_override("font_disabled_color", with_alpha(INK, 0.35))
 	return result
 
 
-static func danger_button(text: String, height: int = 44) -> Button:
+static func danger_button(text: String, height: int = 40) -> Button:
 	var result := button(text, height)
 	result.add_theme_color_override("font_color", RED)
-	result.add_theme_color_override("font_hover_color", PAPER_LIGHT)
-	result.add_theme_stylebox_override("normal", stylebox(PAPER_LIGHT, RED, 1, 6, 10))
-	result.add_theme_stylebox_override("hover", stylebox(RED, RED, 1, 6, 10))
-	result.add_theme_stylebox_override(
-		"pressed", stylebox(Color("9d3520"), Color("9d3520"), 1, 6, 10)
-	)
-	result.add_theme_color_override("font_pressed_color", PAPER_LIGHT)
+	result.add_theme_color_override("font_hover_color", GRAPHITE)
+	result.add_theme_stylebox_override("normal", stylebox(PAPER_LIGHT, RED, 1, 2, 9))
+	result.add_theme_stylebox_override("hover", stylebox(RED, RED, 1, 2, 9))
+	result.add_theme_stylebox_override("pressed", stylebox(Color(0.55, 0.10, 0.08), RED, 1, 2, 9))
+	result.add_theme_color_override("font_pressed_color", GRAPHITE)
 	return result
 
 
 static func panel(
-	bg: Color = PAPER_LIGHT,
-	border: Color = INK,
-	border_width: int = 2,
-	radius: int = 10,
-	margin: int = 16
+	bg: Color = Color(0.015, 0.035, 0.022, 0.92),
+	border: Color = LINE,
+	border_width: int = 1,
+	radius: int = 3,
+	margin: int = 12
 ) -> PanelContainer:
 	var result := PanelContainer.new()
 	result.add_theme_stylebox_override(
@@ -198,7 +193,7 @@ static func separator() -> HSeparator:
 	return result
 
 
-static func spacer(height: float = 12.0) -> Control:
+static func spacer(height: float = 10.0) -> Control:
 	var result := Control.new()
 	result.custom_minimum_size = Vector2(0, height)
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -213,17 +208,19 @@ static func progress_bar(
 	result.max_value = max_value
 	result.value = value
 	result.show_percentage = false
-	result.custom_minimum_size = Vector2(0, 10)
-	result.add_theme_stylebox_override("background", stylebox(Color("e6dcc9"), LINE, 1, 4, 0))
-	result.add_theme_stylebox_override("fill", stylebox(fill_color, fill_color, 0, 4, 0))
+	result.custom_minimum_size = Vector2(0, 8)
+	result.add_theme_stylebox_override(
+		"background", stylebox(Color(0.008, 0.02, 0.012), LINE, 1, 1, 0)
+	)
+	result.add_theme_stylebox_override("fill", stylebox(fill_color, fill_color, 0, 1, 0))
 	return result
 
 
 static func avatar(initials: String, color: Color) -> PanelContainer:
 	var result := PanelContainer.new()
-	result.custom_minimum_size = Vector2(44, 44)
-	result.add_theme_stylebox_override("panel", stylebox(color, color, 0, 22, 0))
-	var label_node := label(initials, 18, PAPER_LIGHT)
+	result.custom_minimum_size = Vector2(40, 40)
+	result.add_theme_stylebox_override("panel", stylebox(with_alpha(color, 0.75), color, 1, 20, 0))
+	var label_node := label(initials, 16, GRAPHITE)
 	label_node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label_node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	result.add_child(label_node)

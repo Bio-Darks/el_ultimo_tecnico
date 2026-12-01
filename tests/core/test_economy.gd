@@ -46,3 +46,12 @@ func test_rent_and_bankruptcy() -> void:
 	assert_bool(Economy.can_pay_rent(state)).is_false()
 	state.cash = -1
 	assert_bool(Economy.is_bankrupt(state)).is_true()
+
+
+func test_rent_scales_with_campaign_week() -> void:
+	var state := _new_state()
+	assert_int(state.current_rent()).is_equal(GameData.RENT)
+	state.week = 3
+	state.rent_modifier = 30
+	assert_int(state.current_rent()).is_equal(GameData.RENT + 2 * GameData.RENT_PER_WEEK + 30)
+	assert_int(Economy.rent_for_week(4)).is_equal(GameData.RENT + 3 * GameData.RENT_PER_WEEK)

@@ -14,18 +14,19 @@ static func build_environment(parent: Node3D) -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0.004, 0.006, 0.005)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.20, 0.21, 0.19)
-	environment.ambient_light_energy = 0.55
+	environment.ambient_light_color = Color(0.20, 0.22, 0.20)
+	environment.ambient_light_energy = 0.56
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 1.04
+	environment.tonemap_exposure = 1.02
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.035, 0.045, 0.038)
-	environment.fog_light_energy = 0.5
-	environment.fog_density = 0.022
+	environment.fog_light_color = Color(0.03, 0.042, 0.036)
+	environment.fog_light_energy = 0.45
+	environment.fog_density = 0.026
+	environment.fog_aerial_perspective = 0.3
 	environment.adjustment_enabled = true
 	environment.adjustment_brightness = 1.0
-	environment.adjustment_contrast = 1.05
-	environment.adjustment_saturation = 0.82
+	environment.adjustment_contrast = 1.06
+	environment.adjustment_saturation = 0.80
 	world_environment.environment = environment
 	parent.add_child(world_environment)
 

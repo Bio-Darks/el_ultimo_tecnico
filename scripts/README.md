@@ -40,14 +40,20 @@ Estos scripts son herramientas de desarrollo. Escriben en `user://` y algunos
 generan capturas en `screenshots/` (ignorada por Git).
 
 ```powershell
-# Run completa sin UI: 3 días, 6 encargos, victoria/derrota y borrado del guardado
+# Run completa sin UI: 3 días, 6 encargos, rutas, victoria/derrota y borrado del guardado
 & $env:GODOT_BIN --headless --path . -s scripts/smoke_run.gd
 
 # Los tres minijuegos 2D de fallback
 & $env:GODOT_BIN --headless --path . -s scripts/smoke_minigames.gd
 
-# Flujo de UI con botones reales: menú, diagnóstico, reparación 3D, entrega y evento
+# Los tres minijuegos 3D con precisión extra (ruta + causa secundaria)
+& $env:GODOT_BIN --headless --path . -s scripts/smoke_minigames_3d.gd
+
+# Flujo de UI con botones reales: menú, diagnóstico, ruta, reparación 3D, entrega y evento
 & $env:GODOT_BIN --headless --path . -s scripts/smoke_ui.gd
+
+# Clic real proyecto del mundo 3D al SubViewport del CRT
+& $env:GODOT_BIN --headless --path . -s scripts/smoke_crt_input.gd
 
 # Guardar/reanudar en el cierre de día
 & $env:GODOT_BIN --headless --path . -s scripts/smoke_resume.gd
@@ -60,6 +66,7 @@ generan capturas en `screenshots/` (ignorada por Git).
 ```
 
 Los scripts de humo no sustituyen a las pruebas de `tests/`: son comprobaciones
-de integración para detectar regresiones de flujo y de UI. En la v0.3,
-`smoke_ui` ejercita la ruta 3D real de reparación; `smoke_minigames` conserva
-la cobertura de los minijuegos 2D de fallback.
+de integración para detectar regresiones de flujo y de UI. En la v0.4,
+`smoke_ui` ejercita la ruta 3D real de reparación; `smoke_crt_input` verifica
+la proyección del ratón al monitor; `smoke_minigames` conserva la cobertura de
+los minijuegos 2D de fallback.

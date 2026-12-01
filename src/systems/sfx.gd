@@ -30,6 +30,7 @@ func _ready() -> void:
 	_streams["combo"] = _make_sequence([523.0, 659.0, 784.0, 1046.0], 0.055, 0.30)
 	_streams["glitch"] = _make_glitch()
 	_streams["perfect"] = _make_sequence([660.0, 990.0, 1320.0, 1760.0], 0.09, 0.30)
+	_streams["knock"] = _make_knock()
 
 
 func play(sound_name: String) -> void:
@@ -133,6 +134,21 @@ func _make_cash_register() -> AudioStreamWAV:
 			drawer = sin(TAU * 140.0 * local) * exp(-local * 9.0) * 0.22
 			drawer += rng.randf_range(-1.0, 1.0) * exp(-local * 14.0) * 0.10
 		var value := bell + drawer
+		var sample := int(clampf(value, -1.0, 1.0) * 32767.0)
+		data.encode_s16(i * 2, sample)
+	return _stream_from_data(data)
+
+
+func _make_knock() -> AudioStreamWAV:
+	var duration := 0.22
+	var sample_count := int(duration * SAMPLE_RATE)
+	var data := PackedByteArray()
+	data.resize(sample_count * 2)
+	for i in sample_count:
+		var t := float(i) / SAMPLE_RATE
+		var envelope := exp(-t * 22.0)
+		var value := sin(TAU * 110.0 * t) * 0.35 * envelope
+		value += sin(TAU * 180.0 * t) * 0.18 * envelope
 		var sample := int(clampf(value, -1.0, 1.0) * 32767.0)
 		data.encode_s16(i * 2, sample)
 	return _stream_from_data(data)

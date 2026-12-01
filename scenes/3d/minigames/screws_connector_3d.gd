@@ -77,9 +77,14 @@ func _apply_difficulty() -> void:
 	_connector_required = 3
 	if difficulty > 0.62:
 		_connector_required = 4
+	if precision > 0.08:
+		_connector_required += 1
 	if tool_bonus >= 0.25:
 		_connector_required = maxi(2, _connector_required - 1)
-	_stuck_required = clampf(1.15 + difficulty * 0.65 - tool_bonus * 0.35, 0.8, 2.0)
+	_stuck_required = clampf(
+		1.15 + difficulty * 0.65 - tool_bonus * 0.35 + precision * 0.9, 0.8, 2.4
+	)
+	time_limit = maxf(26.0, 40.0 - precision * 10.0)
 
 
 func _build_phone() -> void:

@@ -6,11 +6,21 @@ const META_PATH := "user://meta.json"
 
 const DEFAULT_META := {
 	"unlocked_tools": [],
+	"unlocked_upgrades": [],
 	"runs_completed": 0,
 	"runs_attempted": 0,
 	"best_cash": 0,
 	"last_result": "",
 	"new_unlock": "",
+	"fame": 0,
+	"campaign_week": 1,
+	"campaign_complete": false,
+	"contracts_done": [],
+	"best_grade": "C",
+	"last_grade": "C",
+	"last_fame": 0,
+	"client_flags": {},
+	"building_flags": {},
 }
 
 
@@ -59,6 +69,22 @@ func load_meta() -> Dictionary:
 	for tool_id in data["unlocked_tools"]:
 		tools.append(str(tool_id))
 	data["unlocked_tools"] = tools
+	if not (data.get("unlocked_upgrades", []) is Array):
+		data["unlocked_upgrades"] = []
+	var upgrades: Array[String] = []
+	for upgrade_id in data["unlocked_upgrades"]:
+		upgrades.append(str(upgrade_id))
+	data["unlocked_upgrades"] = upgrades
+	if not (data.get("contracts_done", []) is Array):
+		data["contracts_done"] = []
+	if not (data.get("client_flags", {}) is Dictionary):
+		data["client_flags"] = {}
+	if not (data.get("building_flags", {}) is Dictionary):
+		data["building_flags"] = {}
+	data["fame"] = maxi(0, int(data.get("fame", 0)))
+	data["campaign_week"] = clampi(int(data.get("campaign_week", 1)), 1, GameData.CAMPAIGN_WEEKS)
+	data["campaign_complete"] = bool(data.get("campaign_complete", false))
+	data["last_fame"] = int(data.get("last_fame", 0))
 	return data
 
 

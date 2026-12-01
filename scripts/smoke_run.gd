@@ -35,6 +35,15 @@ func _initialize() -> void:
 				break
 			session.make_diagnosis(case_model.fault_id)
 			var fault = session.content.get_fault(case_model.fault_id)
+			var routes = session.content.get_routes(fault.id)
+			var best_route = null
+			for route in routes:
+				if session.state.cash < route.cost:
+					continue
+				if best_route == null or route.risk < best_route.risk:
+					best_route = route
+			if best_route != null:
+				session.select_route(best_route.id)
 			var chosen = null
 			for part in session.content.get_part_options(fault.part_id):
 				if session.state.cash >= Economy.part_cost(part, session.state):
@@ -44,6 +53,7 @@ func _initialize() -> void:
 				session.close_day()
 				break
 			session.select_part(chosen.quality)
+			session.rng.seed = 4242
 			session.finish_repair(95.0)
 			if bool(session.state.active_case.get("repair_done", false)):
 				session.deliver_case()

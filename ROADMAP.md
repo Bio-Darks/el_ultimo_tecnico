@@ -6,8 +6,8 @@ Un roguelite de reparación en **3D PS1 / terror analógico**. El taller es un e
 
 ## Estado actual
 
-- **v0.3.0 jugable**: run de 3 días, mundo 3D procedural, minijuegos 3D, diagnóstico por evidencias, clientes exigentes, reclamaciones, propinas, rachas, reseñas y pulido de feedback.
-- **48 pruebas** de core/contenido; smoke de run, UI, 3D, minijuegos y reanudación.
+- **v0.4.0 jugable**: menú CRT interactivo, plan de reparación con rutas y causas secundarias, clientes con paciencia, campaña de 4 semanas con fama y contratos, 8 eventos, arte/partículas y 75 pruebas.
+- **75 pruebas** de core/contenido; smoke de run, UI, clic real en el CRT, 3D, minijuegos y reanudación.
 - El prototipo 2D completo está conservado en `prototype/2d-manual`.
 - Desktop verificado; Android no probado.
 
@@ -44,17 +44,31 @@ Un roguelite de reparación en **3D PS1 / terror analógico**. El taller es un e
 - [x] 48 pruebas y smoke de la ruta 3D
 - [x] Migración de guardado v1 → v2
 
-### v0.4 — Terminal diegética y pulido
+### v0.4 — Terminal, decisiones y campaña
 
-- [ ] Terminal CRT interactiva renderizada dentro del mundo (SubViewport sobre el monitor), no un overlay flotante.
-- [ ] Iluminación y composición finales: menos saturación, más suciedad, sombras y niebla.
-- [ ] Modelos/animaciones finales del teléfono y las herramientas.
-- [ ] Rótulos 3D discretos, sin tapar la acción.
-- [ ] Causas secundarias ocultas y reclamaciones más ricas.
+- [x] Terminal CRT interactiva renderizada dentro del mundo (SubViewport sobre el monitor), no un overlay flotante.
+- [x] Menú real en el monitor con campaña, fama, contrato y desbloqueos.
+- [x] Plan de reparación: inspección, rutas con coste/tiempo/riesgo/precisión y pieza.
+- [x] Causas secundarias telegrafiadas y microscopio.
+- [x] Precisión extra en los tres minijuegos 3D según la ruta.
+- [x] Clientes El Dramático, La Influencer y El Rival, con paciencia, calma, grabación y sabotaje.
+- [x] Campaña de 4 semanas, una moneda (Fama), contratos semanales, notas S/A/B/C y desbloqueos.
+- [x] Ocho eventos encadenados con clientes y edificio.
+- [x] Iluminación, partículas, silueta de cliente y mejoras visuales del CRT.
+- [x] 75 pruebas y smoke de clic real en el CRT.
+- [x] Migración de guardado del esquema 1/2 al 3.
+- [x] ADR 0006 y 0007.
+
+### v0.5 — Terminal integral y semana larga
+
+- [ ] Llevar la gestión completa del taller al SubViewport del CRT, no solo el menú.
+- [ ] Semana larga de 5 días como clímax desbloqueable.
+- [ ] +4 averías y +4 clientes con variantes.
+- [ ] Arcos del edificio y final de campaña.
 - [ ] Fuente OFL empaquetada y licencias cerradas.
 - [ ] Accesibilidad: tamaño de texto, contraste, modo tranquilo.
 
-### v0.5 — Android
+### v0.6 — Android
 
 - [ ] Export APK/AAB y prueba en dispositivo
 - [ ] Cámara táctil, interacción por toque y UI para dedos
@@ -69,14 +83,15 @@ Un roguelite de reparación en **3D PS1 / terror analógico**. El taller es un e
 
 ## Backlog (ideas aprobadas, sin fecha)
 
-- Causas secundarias ocultas con rework real.
+- Llevar toda la gestión del taller al CRT.
 - Modo tranquilo sin temporizador.
-- Clientes recurrentes y pequeños arcos narrativos.
+- Clientes recurrentes con arcos más largos.
 - Desafío diario con semilla fija.
+- Modo foto / capturas del taller.
 
 ## Ideas en debate (NO implementar)
 
-- **UI diegética**: SubViewport real en el monitor vs terminal a pantalla completa al enfocar el CRT.
+- **UI diegética integral**: llevar taller, lecturas y acciones al SubViewport del monitor.
 - **Diagnóstico**: tablero de hipótesis con probabilidades vs minijuego de multímetro.
 - **Dopamina**: ruleta de desbloqueos vs cartas de manual.
 - **Cámara**: banco fijo vs permitir un pequeño movimiento libre.

@@ -67,7 +67,7 @@ func refresh() -> void:
 	var state := GameSession.state
 	if state == null:
 		return
-	_title_label.text = "FIN DEL DÍA %d" % state.day
+	_title_label.text = "SEMANA %d · FIN DEL DÍA %d" % [state.week, state.day]
 	_summary_label.text = (
 		"Caja $%d · Reputación %d · Encargos completados %d · Gastos diarios $%d · Alquiler $%d"
 		% [
@@ -75,7 +75,7 @@ func refresh() -> void:
 			state.reputation,
 			state.completed_cases.size(),
 			Economy.daily_expenses(),
-			Economy.rent(),
+			state.current_rent(),
 		]
 	)
 	_refresh_stats()
@@ -94,6 +94,9 @@ func refresh() -> void:
 		_content_box.add_child(_result_panel(result_text))
 	if not state.last_review.is_empty() and int(state.last_review.get("day", -1)) == state.day:
 		_content_box.add_child(_review_panel(state.last_review))
+	_content_box.add_child(_campaign_panel())
+	if state.upgrades.has("agenda") and state.day < GameData.MAX_DAYS:
+		_content_box.add_child(_agenda_panel())
 	_content_box.add_child(UiTheme.kicker("TIENDA DEL TALLER"))
 	(
 		_content_box
@@ -212,6 +215,92 @@ func _review_panel(review: Dictionary) -> Control:
 	return panel
 
 
+func _campaign_panel() -> Control:
+	var info := GameSession.get_campaign_info()
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel", UiTheme.panel_style(Color(0.015, 0.035, 0.022, 0.82), UiTheme.LINE, 1, 3, 8)
+	)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	panel.add_child(box)
+	box.add_child(
+		UiTheme.kicker(
+			(
+				"CAMPAÑA · SEMANA %d/%d · FAMA %d"
+				% [int(info.get("week", 1)), GameData.CAMPAIGN_WEEKS, int(info.get("fame", 0))]
+			)
+		)
+	)
+	var contract: Dictionary = info.get("contract", {})
+	if not contract.is_empty():
+		(
+			box
+			. add_child(
+				(
+					UiTheme
+					. label(
+						(
+							"CONTRATO: %s · %d/%d"
+							% [
+								str(contract.get("title", "")),
+								int(contract.get("current", 0)),
+								int(contract.get("target", 0)),
+							]
+						),
+						11,
+						UiTheme.GREEN if bool(contract.get("complete", false)) else UiTheme.GOLD
+					)
+				)
+			)
+		)
+		box.add_child(UiTheme.label(str(contract.get("text", "")), 10, UiTheme.INK_SOFT))
+	var progress: Dictionary = info.get("unlock_progress", {})
+	var next: Dictionary = progress.get("next", {})
+	if not next.is_empty():
+		box.add_child(
+			UiTheme.label(
+				(
+					"SIGUIENTE HITO: %s · %d/%d"
+					% [
+						str(next.get("name", "")),
+						int(progress.get("fame", 0)),
+						int(progress.get("required", 0))
+					]
+				),
+				10,
+				UiTheme.BROWN
+			)
+		)
+	return panel
+
+
+func _agenda_panel() -> Control:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel", UiTheme.panel_style(Color(0.015, 0.035, 0.022, 0.82), UiTheme.GREEN, 1, 3, 8)
+	)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	panel.add_child(box)
+	box.add_child(UiTheme.kicker("AGENDA DEL TALLER · MAÑANA"))
+	var ids := GameSession.get_next_day_preview()
+	if ids.is_empty():
+		box.add_child(UiTheme.muted("No hay encargos confirmados para mañana."))
+	else:
+		for case_id in ids:
+			var case_model := GameSession.content.get_case(case_id)
+			if case_model == null:
+				continue
+			var client := GameSession.content.get_client(case_model.client_id)
+			var name := "?" if client == null else client.name
+			box.add_child(UiTheme.label("• %s · %s" % [name, case_model.title], 11, UiTheme.INK))
+	box.add_child(
+		UiTheme.label("Puedes rechazar un encargo por día desde la cola.", 10, UiTheme.INK_SOFT)
+	)
+	return panel
+
+
 func _event_card(event: EventModel) -> Control:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override(
@@ -237,7 +326,38 @@ func _event_card(event: EventModel) -> Control:
 			button.text += " (sin caja)"
 		button.pressed.connect(func() -> void: GameSession.resolve_event(index))
 		box.add_child(button)
+		var effect_text := _effects_text(effects)
+		if effect_text != "":
+			box.add_child(UiTheme.label(effect_text, 10, UiTheme.INK_SOFT))
 	return card
+
+
+func _effects_text(effects: Dictionary) -> String:
+	var parts: Array[String] = []
+	var cash := int(effects.get("cash", 0))
+	if cash != 0:
+		parts.append("Caja %+d$" % cash)
+	var rep := int(effects.get("reputation", 0))
+	if rep != 0:
+		parts.append("Reputación %+d" % rep)
+	var time_penalty := int(effects.get("time_penalty", 0))
+	if time_penalty != 0:
+		parts.append("Mañana abres %d min tarde" % time_penalty)
+	var fame := int(effects.get("fame", 0))
+	if fame != 0:
+		parts.append("Fama +%d" % fame)
+	var rent := int(effects.get("rent_modifier", 0))
+	if rent != 0:
+		parts.append("Alquiler %+d$" % rent)
+	var extra := int(effects.get("next_day_extra_case", 0))
+	if extra != 0:
+		parts.append("Cola %+d encargo" % extra)
+	var discount := float(effects.get("part_discount", 0.0))
+	if discount > 0.0:
+		parts.append("Piezas -%d%%" % int(round(discount * 100.0)))
+	if parts.is_empty():
+		return ""
+	return " · ".join(parts)
 
 
 func _result_panel(text: String) -> Control:

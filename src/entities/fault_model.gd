@@ -12,6 +12,8 @@ var part_id: String
 var minigame: String
 var target: String
 var hint: String
+var complication_hint: String
+var complications: Array[ComplicationModel] = []
 var difficulty: int
 
 
@@ -30,4 +32,14 @@ func _init(data: Dictionary) -> void:
 	minigame = str(data.get("minigame", ""))
 	target = str(data.get("target", ""))
 	hint = str(data.get("hint", ""))
+	complication_hint = str(data.get("complication_hint", ""))
+	for complication in data.get("complications", []):
+		complications.append(ComplicationModel.new(complication))
 	difficulty = int(data.get("difficulty", 1))
+
+
+func get_complication(complication_id: String) -> ComplicationModel:
+	for complication in complications:
+		if complication.id == complication_id:
+			return complication
+	return null

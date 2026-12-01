@@ -1,6 +1,6 @@
 # ADR 0005 — Diagnóstico por evidencias y recompensas
 
-- Estado: aceptada
+- Estado: aceptada; revisada por la ADR 0006 (rutas, causa secundaria y umbral 85)
 - Fecha: 2026-11-30
 
 ## Contexto

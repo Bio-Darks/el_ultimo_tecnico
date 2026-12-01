@@ -57,7 +57,10 @@ func get_status() -> Dictionary:
 
 
 func _apply_difficulty() -> void:
-	_brush_radius = clampf(0.052 - difficulty * 0.012 + tool_bonus * 0.018, 0.036, 0.07)
+	_brush_radius = clampf(
+		0.052 - difficulty * 0.012 + tool_bonus * 0.018 - precision * 0.02, 0.028, 0.07
+	)
+	time_limit = maxf(28.0, 42.0 - precision * 12.0)
 
 
 func _build_board() -> void:

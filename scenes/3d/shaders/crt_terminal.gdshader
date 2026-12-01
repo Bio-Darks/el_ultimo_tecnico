@@ -35,6 +35,6 @@ void fragment() {
 		col *= 1.0 - flicker * 0.55;
 		col += (hash12(uv * 512.0 + TIME) - 0.5) * 0.018;
 		ALBEDO = col;
-		EMISSION = col * 2.4;
+		EMISSION = col * 3.0;
 	}
 }

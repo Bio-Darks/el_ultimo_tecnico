@@ -9,6 +9,7 @@ var _clients: Dictionary = {}
 var _cases: Dictionary = {}
 var _tools: Dictionary = {}
 var _events: Dictionary = {}
+var _routes: Dictionary = {}
 
 
 func _init() -> void:
@@ -19,6 +20,7 @@ func _init() -> void:
 	_build_cases()
 	_build_tools()
 	_build_events()
+	_build_routes()
 
 
 func _build_faults() -> void:
@@ -60,6 +62,14 @@ func _build_events() -> void:
 		_events[event.id] = event
 
 
+func _build_routes() -> void:
+	for fault_id in GameData.REPAIR_ROUTES:
+		var routes: Array[RepairRouteModel] = []
+		for route_data in GameData.REPAIR_ROUTES[fault_id]:
+			routes.append(RepairRouteModel.new(route_data))
+		_routes[fault_id] = routes
+
+
 func get_fault(fault_id: String) -> FaultModel:
 	var fault: FaultModel = _faults.get(fault_id)
 	return fault
@@ -98,6 +108,28 @@ func get_part_options(part_id: String) -> Array[PartModel]:
 		if family.has(quality):
 			result.append(family[quality])
 	return result
+
+
+func get_routes(fault_id: String) -> Array[RepairRouteModel]:
+	var result: Array[RepairRouteModel] = []
+	var routes: Array = _routes.get(fault_id, [])
+	for route in routes:
+		result.append(route)
+	return result
+
+
+func get_route(fault_id: String, route_id: String) -> RepairRouteModel:
+	for route in get_routes(fault_id):
+		if route.id == route_id:
+			return route
+	return null
+
+
+func get_complication(fault_id: String, complication_id: String) -> ComplicationModel:
+	var fault := get_fault(fault_id)
+	if fault == null:
+		return null
+	return fault.get_complication(complication_id)
 
 
 func all_case_ids() -> Array[String]:
@@ -141,14 +173,16 @@ func validate() -> Array[String]:
 
 	if _faults.size() != 4:
 		errors.append("Se esperaban 4 averías y hay %d." % _faults.size())
-	if _cases.size() < 6 or _cases.size() > 8:
-		errors.append("Se esperaban entre 6 y 8 casos y hay %d." % _cases.size())
-	if _clients.size() != 8:
-		errors.append("Se esperaban 8 clientes y hay %d." % _clients.size())
+	if _cases.size() != 11:
+		errors.append("Se esperaban 11 casos y hay %d." % _cases.size())
+	if _clients.size() != 11:
+		errors.append("Se esperaban 11 clientes y hay %d." % _clients.size())
 	if _tools.size() != 4:
 		errors.append("Se esperaban 4 herramientas y hay %d." % _tools.size())
-	if _events.size() != 3:
-		errors.append("Se esperaban 3 eventos y hay %d." % _events.size())
+	if _events.size() != 8:
+		errors.append("Se esperaban 8 eventos y hay %d." % _events.size())
+	if _routes.size() != 4:
+		errors.append("Se esperaban rutas para 4 averías y hay %d." % _routes.size())
 
 	for fault in _faults.values():
 		var fault_model: FaultModel = fault
@@ -190,6 +224,36 @@ func validate() -> Array[String]:
 			errors.append("La avería %s no comparte etiquetas de síntomas." % fault_model.id)
 		if fault_model.expected_evidence.is_empty():
 			errors.append("La avería %s no declara evidencia esperada." % fault_model.id)
+
+	for fault_id in _faults:
+		var routes: Array = _routes.get(fault_id, [])
+		if routes.size() < 2:
+			errors.append("La avería %s necesita al menos dos rutas de reparación." % fault_id)
+		for route in routes:
+			var route_model: RepairRouteModel = route
+			if route_model.id == "":
+				errors.append("La avería %s tiene una ruta sin id." % fault_id)
+			if route_model.minigame not in ["heat_pry", "screws_connector", "cleaning"]:
+				errors.append(
+					(
+						"La ruta %s de %s usa un minijuego desconocido: %s."
+						% [route_model.id, fault_id, route_model.minigame]
+					)
+				)
+			if route_model.requires_upgrade != "":
+				var known_upgrades := ["microscope", "soldering_station", "agenda"]
+				if route_model.requires_upgrade not in known_upgrades:
+					errors.append(
+						(
+							"La ruta %s pide una mejora desconocida: %s."
+							% [route_model.id, route_model.requires_upgrade]
+						)
+					)
+		var fault_model: FaultModel = _faults[fault_id]
+		if fault_model.complications.is_empty():
+			errors.append("La avería %s no tiene causa secundaria." % fault_id)
+		if fault_model.complication_hint == "":
+			errors.append("La avería %s no telegrafía su causa secundaria." % fault_id)
 
 	for part_id in _parts:
 		var family: Dictionary = _parts[part_id]
@@ -244,5 +308,7 @@ func validate() -> Array[String]:
 		var event_model: EventModel = event
 		if event_model.options.size() < 2:
 			errors.append("El evento %s necesita al menos dos opciones." % event_model.id)
+		if event_model.min_week < 1 or event_model.min_week > GameData.CAMPAIGN_WEEKS:
+			errors.append("El evento %s tiene una semana mínima fuera de rango." % event_model.id)
 
 	return errors

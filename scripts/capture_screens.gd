@@ -44,8 +44,20 @@ func _initialize() -> void:
 		session.run_test("visual")
 		await _wait_frames(1)
 		session.make_diagnosis(case_model.fault_id)
-		await _wait_frames(1)
+		await _wait_frames(2)
+		_save("res://screenshots/game_diagnosis.png")
 		var fault = session.content.get_fault(case_model.fault_id)
+		var routes = session.content.get_routes(fault.id)
+		var safe_route = null
+		for route in routes:
+			if session.state.cash < route.cost:
+				continue
+			if safe_route == null or route.risk < safe_route.risk:
+				safe_route = route
+		if safe_route != null:
+			session.select_route(safe_route.id)
+		await _wait_frames(2)
+		_save("res://screenshots/game_route.png")
 		var quality := ""
 		for part in session.content.get_part_options(fault.part_id):
 			if session.state.cash >= Economy.part_cost(part, session.state):

@@ -8,6 +8,9 @@ signal finished(score: float, detail: String)
 
 var difficulty := 0.35
 var tool_bonus := 0.0
+var precision := 0.0
+var route_name := ""
+var complication_name := ""
 var elapsed := 0.0
 var time_limit := 40.0
 var running := false
@@ -30,9 +33,12 @@ func _ready() -> void:
 	set_process(false)
 
 
-func setup(p_difficulty: float, p_tool_bonus: float) -> void:
+func setup(p_difficulty: float, p_tool_bonus: float, modifiers: Dictionary = {}) -> void:
 	difficulty = clampf(p_difficulty, 0.0, 1.0)
 	tool_bonus = clampf(p_tool_bonus, 0.0, 1.0)
+	precision = clampf(float(modifiers.get("precision", 0.0)), -0.2, 0.3)
+	route_name = str(modifiers.get("route_name", ""))
+	complication_name = str(modifiers.get("complication_name", ""))
 	_on_setup()
 
 

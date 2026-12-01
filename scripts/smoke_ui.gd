@@ -56,9 +56,9 @@ func _initialize() -> void:
 
 
 func _start_game() -> bool:
-	var button := _find_button(_main._current_screen, "NUEVA PARTIDA")
+	var button := _find_button(_main._crt_menu, "EMPEZAR")
 	if button == null:
-		return _fail("No se encontró el botón NUEVA PARTIDA.")
+		return _fail("No se encontró el botón EMPEZAR en el CRT.")
 	button.pressed.emit()
 	await _wait_frames(3)
 	if _session.state == null:
@@ -104,6 +104,21 @@ func _diagnose() -> bool:
 func _repair() -> bool:
 	var case_model = _session.active_case_model()
 	var fault = _session.content.get_fault(case_model.fault_id)
+	var safe_route = null
+	for route in _session.content.get_routes(fault.id):
+		if _session.state.cash < route.cost:
+			continue
+		if safe_route == null or route.risk < safe_route.risk:
+			safe_route = route
+	if safe_route == null:
+		return _fail("No hay una ruta asequible.")
+	var route_button := _find_button(_main._current_screen, "ELEGIR · %s" % safe_route.name)
+	if route_button == null:
+		return _fail("No se encontró el botón de ruta.")
+	route_button.pressed.emit()
+	await _wait_frames(3)
+	if str(_session.state.active_case.get("route_id", "")) == "":
+		return _fail("La ruta no se seleccionó.")
 	var part = _session.content.get_part_options(fault.part_id)[0]
 	var part_button := _find_button(_main._current_screen, part.name)
 	if part_button == null:

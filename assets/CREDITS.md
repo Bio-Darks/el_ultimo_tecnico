@@ -12,10 +12,12 @@ Todo asset de terceros debe registrarse aquí antes de usarse. Sin autor, fuente
 
 ## Arte y audio
 
-- **Geometría**: procedural en Godot (`BoxMesh`, `PlaneMesh`, `CylinderMesh`). No hay modelos externos.
+- **Geometría**: procedural en Godot (`BoxMesh`, `PlaneMesh`, `CylinderMesh`, `SphereMesh`). No hay modelos externos.
 - **Texturas**: generadas en código con `Image`/`ImageTexture` (yeso, azulejo, madera, metal, placa, CRT, pantalla, póster, alfombrilla, plástico y hormigón).
-- **Shaders**: originales del proyecto (`ps1_material`, `ps1_post`, `crt_overlay`).
-- **SFX**: tonos y ruido generados en código con `AudioStreamWAV`. No hay samples externos.
+- **Shaders**: originales del proyecto (`ps1_material`, `ps1_post`, `crt_overlay`, `crt_terminal`, `rain_window`, `target_pulse`).
+- **Partículas**: procedurales en `CPUParticles3D` (polvo, humo, chispas, lluvia y motas).
+- **Silueta de cliente**: geometría procedural low-poly, sin modelos ni escaneos externos.
+- **SFX**: tonos, ruido y golpes generados en código con `AudioStreamWAV`. No hay samples externos.
 - **Fuente de UI**: `SystemFont` con Consolas / Courier New / monoespaciada del sistema. **No se distribuye**; para publicar hay que empaquetar una fuente OFL y acreditarla.
 
 ## Reglas

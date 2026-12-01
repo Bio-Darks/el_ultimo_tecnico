@@ -26,6 +26,8 @@ static func payment_for(case_model: CaseModel, claim: bool) -> int:
 static func tip_for(state: RunState, result: Dictionary, claim: bool) -> int:
 	if claim or not bool(result.get("success", false)):
 		return 0
+	if bool(state.active_case.get("patience_lost", false)):
+		return 0
 	var tip := 0
 	if is_perfect(result):
 		tip += GameData.PERFECT_TIP
@@ -34,6 +36,11 @@ static func tip_for(state: RunState, result: Dictionary, claim: bool) -> int:
 		tip = int(round(float(tip) * 0.6))
 	if state.time_minutes > GameData.DAY_CLOSE_MINUTES:
 		tip = int(round(float(tip) * 0.5))
+	if bool(state.active_case.get("recording", false)) and is_perfect(result):
+		tip += 2
+	if bool(state.active_case.get("calmed", false)):
+		tip += 2
+	tip += maxi(0, int(state.active_case.get("tip_bonus", 0)))
 	return maxi(0, tip)
 
 
@@ -54,6 +61,10 @@ static func stars_for(state: RunState, result: Dictionary, claim: bool) -> int:
 		stars += 1
 	elif state.reputation < 30:
 		stars -= 1
+	if bool(state.active_case.get("patience_lost", false)):
+		stars -= 1
+	if bool(state.active_case.get("calmed", false)):
+		stars += 1
 	if claim:
 		stars = mini(stars - 2, 2)
 	if str(result.get("quality", "")) == "defective":
@@ -94,6 +105,12 @@ static func review_for(
 		"reliability": float(state.active_case.get("part_reliability", 0.0)),
 		"payment": payment_for(case_model, claim),
 		"reputation_delta": reputation_delta(stars),
+		"patience_lost": bool(state.active_case.get("patience_lost", false)),
+		"recording": bool(state.active_case.get("recording", false)),
+		"calmed": bool(state.active_case.get("calmed", false)),
+		"rival_choice": str(state.active_case.get("rival_choice", "")),
+		"route_id": str(state.active_case.get("route_id", "")),
+		"complication_id": str(state.active_case.get("complication_id", "")),
 	}
 	if claim:
 		review["reputation_delta"] = int(review["reputation_delta"]) + GameData.CLAIM_REPUTATION

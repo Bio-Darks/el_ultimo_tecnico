@@ -49,6 +49,10 @@ var _ui_shake_tween: Tween
 var _focus_tween: Tween
 var _last_case_id := ""
 var _bench_handles_repair := false
+var _crt_menu: CrtMenu
+var _crt_menu_active := false
+var _crt_pointer_down := false
+var _patience_warned := false
 
 
 func _ready() -> void:
@@ -71,12 +75,41 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _crt_menu_active and _bench != null and _bench.crt_display != null:
+		var mouse := get_viewport().get_mouse_position()
+		var mapped: Variant = _bench.crt_display.screen_uv_from_screen(mouse)
+		Input.set_default_cursor_shape(
+			Input.CURSOR_POINTING_HAND if mapped != null else Input.CURSOR_ARROW
+		)
 	if not _minigame_active or not _minigame_using_3d:
 		return
 	if not is_instance_valid(_minigame_node):
 		return
 	if _minigame_node.has_method("get_status"):
 		_minigame_hud.update_status(_minigame_node.get_status())
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _crt_menu_active or _bench == null or _bench.crt_display == null:
+		return
+	var crt := _bench.crt_display
+	if event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		if button.pressed:
+			if crt.push_pointer(button):
+				_crt_pointer_down = true
+				get_viewport().set_input_as_handled()
+		else:
+			if _crt_pointer_down:
+				crt.push_pointer_release(button.button_index)
+				_crt_pointer_down = false
+				get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion:
+		if crt.push_pointer(event):
+			get_viewport().set_input_as_handled()
+	elif event is InputEventKey:
+		crt.push_key(event as InputEventKey)
+		get_viewport().set_input_as_handled()
 
 
 func _build_bench() -> void:
@@ -219,7 +252,8 @@ func _show_menu() -> void:
 	_sync_bench()
 	_last_case_id = ""
 	_cancel_focus_sequence()
-	_focus_bench()
+	_clear_screen_host()
+	_focus_crt()
 	_set_crt(
 		[
 			"TALLER 07 // TERMINAL",
@@ -231,24 +265,57 @@ func _show_menu() -> void:
 			"--------------------",
 		]
 	)
-	var menu := MenuScreen.new()
-	menu.new_run_requested.connect(_on_new_run)
-	menu.continue_requested.connect(_on_continue_run)
-	menu.quit_requested.connect(func() -> void: get_tree().quit())
-	_set_screen(menu)
+	_show_crt_menu()
+
+
+func _show_crt_menu() -> void:
+	if _bench == null or _bench.crt_display == null:
+		var fallback := MenuScreen.new()
+		fallback.new_run_requested.connect(_on_new_run)
+		fallback.continue_requested.connect(_on_continue_run)
+		fallback.quit_requested.connect(func() -> void: get_tree().quit())
+		_set_screen(fallback)
+		return
+	_crt_menu = CrtMenu.new()
+	_crt_menu.new_run_requested.connect(_on_new_run)
+	_crt_menu.continue_requested.connect(_on_continue_run)
+	_crt_menu.quit_requested.connect(func() -> void: get_tree().quit())
+	_bench.crt_display.show_terminal_ui(_crt_menu)
+	_crt_menu_active = true
+	_crt_pointer_down = false
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
+
+
+func _hide_crt_menu() -> void:
+	_crt_menu_active = false
+	_crt_pointer_down = false
+	_crt_menu = null
+	if _bench != null and _bench.crt_display != null:
+		_bench.crt_display.clear_terminal_ui()
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _clear_screen_host() -> void:
+	if _current_screen != null and is_instance_valid(_current_screen):
+		_screen_host.remove_child(_current_screen)
+		_current_screen.queue_free()
+	_current_screen = null
 
 
 func _on_new_run() -> void:
+	_hide_crt_menu()
 	GameSession.new_run()
 
 
 func _on_continue_run() -> void:
+	_hide_crt_menu()
 	GameSession.continue_run()
 
 
 func _on_game_started() -> void:
 	if GameSession.state == null:
 		return
+	_hide_crt_menu()
 	_sync_bench()
 	_update_crt_for_state()
 	if _current_screen is GameScreen:
@@ -265,12 +332,21 @@ func _on_exit_to_menu() -> void:
 
 
 func _on_day_ended() -> void:
+	_hide_crt_menu()
 	_sync_bench()
 	_set_crt(
 		[
 			"CIERRE DE JORNADA",
 			"--------------------",
-			"DIA %d/%d COMPLETADO" % [GameSession.state.day, GameData.MAX_DAYS],
+			(
+				"SEMANA %d/%d · DIA %d/%d"
+				% [
+					GameSession.state.week,
+					GameData.CAMPAIGN_WEEKS,
+					GameSession.state.day,
+					GameData.MAX_DAYS,
+				]
+			),
 			"CAJA $%d" % GameSession.state.cash,
 			"REPUTACION %d" % GameSession.state.reputation,
 			"PROPINAS $%d" % GameSession.state.tips_earned,
@@ -288,6 +364,7 @@ func _on_continue_day() -> void:
 
 
 func _on_run_ended() -> void:
+	_hide_crt_menu()
 	_sync_bench()
 	_update_crt_for_state()
 	var screen := RunEndScreen.new()
@@ -301,14 +378,32 @@ func _on_run_ended() -> void:
 func _on_state_changed() -> void:
 	_sync_bench()
 	_update_crt_for_state()
+	if _crt_menu_active:
+		return
 	if GameSession.state != null:
 		var active_id := GameSession.state.active_case_id()
 		if active_id != _last_case_id:
 			_last_case_id = active_id
+			_patience_warned = false
 			if active_id != "":
+				var client := GameSession.active_client()
+				if client != null and _bench.has_method("play_client_arrival"):
+					_bench.play_client_arrival(client)
 				_focus_phone()
 			else:
 				_focus_bench()
+		if active_id != "":
+			var patience := int(GameSession.state.active_case.get("patience", 0))
+			var patience_max := maxi(1, int(GameSession.state.active_case.get("patience_max", 100)))
+			if Patience.is_warning(patience, patience_max) and not _patience_warned:
+				_patience_warned = true
+				var client := GameSession.active_client()
+				var bark := "El cliente mira el reloj."
+				if client != null and not client.barks.is_empty():
+					bark = client.barks[randi_range(0, client.barks.size() - 1)]
+				_show_toast(bark, "warning")
+				if _bench.has_method("play_client_bark"):
+					_bench.play_client_bark(bark)
 	if _current_screen == null or not is_instance_valid(_current_screen):
 		return
 	if _current_screen is GameScreen:
@@ -322,8 +417,12 @@ func _sync_bench() -> void:
 		return
 	if GameSession.state == null:
 		_bench.set_case(null, null)
+		_bench.set_upgrades([])
+		_bench.set_waiting_client(null)
 		return
 	_bench.set_case(GameSession.active_case_model(), GameSession.active_fault())
+	_bench.set_upgrades(GameSession.state.upgrades)
+	_bench.set_waiting_client(GameSession.active_client())
 
 
 func _update_crt_for_state() -> void:
@@ -360,6 +459,8 @@ func _update_crt_for_state() -> void:
 			status = "ESTADO: LISTO PARA ENTREGA"
 		elif bool(state.active_case.get("repair_failed", false)):
 			status = "ESTADO: REPARACION FALLIDA"
+		var patience := int(state.active_case.get("patience", 0))
+		var patience_max := maxi(1, int(state.active_case.get("patience_max", 100)))
 		lines = [
 			"TICKET ABIERTO",
 			"--------------------",
@@ -367,15 +468,39 @@ func _update_crt_for_state() -> void:
 			"CASO: %s" % _shorten("" if case_model == null else case_model.title, 20).to_upper(),
 			status,
 			"PRUEBAS: %d/3  EVID: %d%%" % [state.tested_tests().size(), confidence],
+			(
+				"PACIENCIA: %s %d%%"
+				% [
+					Patience.mood(patience, patience_max),
+					int(round(Patience.ratio(patience, patience_max) * 100.0))
+				]
+			),
 			"--------------------",
 		]
 	else:
+		var contract := Campaign.contract_progress(state)
 		lines = [
 			"TALLER 07 // TERMINAL",
 			"--------------------",
-			"DIA %d/%d  %s" % [state.day, GameData.MAX_DAYS, state.formatted_time()],
-			"CAJA $%d" % state.cash,
-			"ENCARGOS: %d" % state.queue.size(),
+			(
+				"SEMANA %d/%d  DIA %d/%d  %s"
+				% [
+					state.week,
+					GameData.CAMPAIGN_WEEKS,
+					state.day,
+					GameData.MAX_DAYS,
+					state.formatted_time(),
+				]
+			),
+			"CAJA $%d  REP %d" % [state.cash, state.reputation],
+			(
+				"ENCARGOS: %d  CONTRATO: %d/%d"
+				% [
+					state.queue.size(),
+					int(contract.get("current", 0)),
+					int(contract.get("target", 0)),
+				]
+			),
 			"RACHA x%d  PROPINAS $%d" % [state.streak, state.tips_earned],
 			"--------------------",
 		]
@@ -458,7 +583,9 @@ func _show_toast(message: String, kind: String) -> void:
 	_toast_tween.chain().tween_callback(_toast_panel.hide)
 
 
-func _show_minigame(minigame_id: String, difficulty: float, tool_bonus: float) -> void:
+func _show_minigame(
+	minigame_id: String, difficulty: float, tool_bonus: float, modifiers: Dictionary = {}
+) -> void:
 	if _toast_tween != null:
 		_toast_tween.kill()
 	_toast_panel.visible = false
@@ -473,18 +600,20 @@ func _show_minigame(minigame_id: String, difficulty: float, tool_bonus: float) -
 			"--------------------",
 		]
 	)
-	if _start_3d_minigame(minigame_id, difficulty, tool_bonus):
+	if _start_3d_minigame(minigame_id, difficulty, tool_bonus, modifiers):
 		return
 	_show_2d_minigame(minigame_id, difficulty, tool_bonus)
 
 
-func _start_3d_minigame(minigame_id: String, difficulty: float, tool_bonus: float) -> bool:
+func _start_3d_minigame(
+	minigame_id: String, difficulty: float, tool_bonus: float, modifiers: Dictionary = {}
+) -> bool:
 	if _bench == null or not _bench.has_method("start_minigame"):
 		return false
 	if _current_screen != null:
 		_current_screen.visible = false
 	_cancel_focus_sequence()
-	var node: Node = _bench.start_minigame(minigame_id, difficulty, tool_bonus)
+	var node: Node = _bench.start_minigame(minigame_id, difficulty, tool_bonus, modifiers)
 	if node == null:
 		if _current_screen != null:
 			_current_screen.visible = true
@@ -496,9 +625,17 @@ func _start_3d_minigame(minigame_id: String, difficulty: float, tool_bonus: floa
 		var finished_callable := Callable(self, "_on_minigame_finished")
 		if not node.is_connected("finished", finished_callable):
 			node.connect("finished", finished_callable)
+	var extra := ""
+	if not modifiers.is_empty():
+		var route_name := str(modifiers.get("route_name", ""))
+		var complication_name := str(modifiers.get("complication_name", ""))
+		if route_name != "":
+			extra += " RUTA: %s." % route_name.to_upper()
+		if complication_name != "":
+			extra += " CAUSA SECUNDARIA: %s." % complication_name.to_upper()
 	_minigame_hud.setup(
 		str(MINIGAME_TITLES.get(minigame_id, "REPARACIÓN")),
-		str(MINIGAME_INSTRUCTIONS.get(minigame_id, "")),
+		str(MINIGAME_INSTRUCTIONS.get(minigame_id, "")) + extra,
 		float(MINIGAME_TIMER_LIMITS.get(minigame_id, 42.0))
 	)
 	_minigame_hud.visible = true

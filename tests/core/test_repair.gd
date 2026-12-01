@@ -25,10 +25,17 @@ func test_outcome_clean() -> void:
 
 func test_outcome_perfect_at_threshold() -> void:
 	var part := content.get_part("screen", "original")
-	var result := Repair.outcome(90.0, part, _rng())
+	var result := Repair.outcome(85.0, part, _rng())
 	assert_bool(bool(result["success"])).is_true()
 	assert_bool(bool(result["perfect"])).is_true()
 	assert_str(str(result["message"])).contains("perfecta")
+
+
+func test_outcome_perfect_below_old_threshold() -> void:
+	var part := content.get_part("screen", "original")
+	var result := Repair.outcome(84.9, part, _rng())
+	assert_bool(bool(result["success"])).is_true()
+	assert_bool(bool(result["perfect"])).is_false()
 
 
 func test_outcome_acceptable() -> void:
@@ -66,6 +73,47 @@ func test_defective_part_is_detected() -> void:
 	assert_bool(bool(result["success"])).is_false()
 	assert_str(str(result["quality"])).is_equal("defective")
 	assert_bool(bool(result["perfect"])).is_false()
+
+
+func test_route_adds_time_and_identifies_itself() -> void:
+	var part := content.get_part("screen", "original")
+	var route := (
+		RepairRouteModel
+		. new(
+			{
+				"id": "test_route",
+				"name": "Ruta de prueba",
+				"time": 30,
+				"risk": 0.0,
+			}
+		)
+	)
+	var result := Repair.outcome(90.0, part, _rng(), route)
+	assert_int(int(result["time"])).is_equal(30)
+	assert_str(str(result["route_id"])).is_equal("test_route")
+	assert_int(int(result["route_time"])).is_equal(30)
+
+
+func test_complication_adds_time_and_risk() -> void:
+	var part := (
+		PartModel
+		. new(
+			{
+				"id": "reliable",
+				"part_id": "screen",
+				"quality": "test",
+				"name": "Fiable",
+				"cost": 1,
+				"reliability": 2.0,
+			}
+		)
+	)
+	var route := content.get_route("screen", "heat")
+	var complication := content.get_complication("screen", "screen_flex")
+	var result := Repair.outcome(90.0, part, _rng(999), route, complication)
+	assert_int(int(result["time"])).is_equal(route.time + complication.extra_time)
+	assert_str(str(result["complication_id"])).is_equal("screen_flex")
+	assert_float(float(result["route_risk"])).is_equal_approx(route.risk + complication.risk, 0.001)
 
 
 func test_delivery_reputation() -> void:

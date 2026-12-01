@@ -13,9 +13,12 @@ func test_content_is_valid() -> void:
 
 
 func test_expected_counts() -> void:
-	assert_array(content.all_cases()).has_size(8)
-	assert_array(content.all_events()).has_size(3)
+	assert_array(content.all_cases()).has_size(11)
+	assert_array(content.all_events()).has_size(8)
 	assert_array(content.shop_tools()).has_size(3)
+	assert_object(content.get_client("dramatico")).is_not_null()
+	assert_object(content.get_client("influencer")).is_not_null()
+	assert_object(content.get_client("rival")).is_not_null()
 
 
 func test_every_case_has_client_and_fault() -> void:
@@ -56,3 +59,18 @@ func test_shop_excludes_meta_tool() -> void:
 func test_cleaning_uses_standard_kit() -> void:
 	assert_object(content.get_part("cleaning", "standard")).is_not_null()
 	assert_array(content.get_part_options("cleaning")).has_size(1)
+
+
+func test_every_fault_has_routes_and_complication() -> void:
+	for fault in content.all_faults():
+		var routes := content.get_routes(fault.id)
+		assert_array(routes).has_size(3)
+		assert_object(routes[1]).is_not_null()
+		assert_array(fault.complications).has_size(1)
+		assert_str(fault.complication_hint).is_not_empty()
+
+
+func test_port_has_soldering_route_locked() -> void:
+	var route := content.get_route("port", "resolder")
+	assert_object(route).is_not_null()
+	assert_str(route.requires_upgrade).is_equal("soldering_station")

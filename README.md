@@ -4,27 +4,31 @@ Roguelite de reparación de equipos en **3D PS1 / terror analógico**. Eres el �
 
 ## Estado
 
-**v0.3.0 jugable.** Run completa de 3 días con:
+**v0.4.0 jugable.** Run completa de 3 días dentro de una campaña de 4 semanas:
 
-- Mundo 3D procedural: taller, banco, teléfono, CRT, herramientas y luces.
-- **Tres minijuegos 3D** sobre el teléfono: despegar pantalla, tornillos/conector y limpiar placa.
-- **Diagnóstico por evidencias**: síntomas solapados y lecturas de pruebas, no respuestas directas.
-- Clientes exigentes y **reclamaciones** si entregas sin evidencia suficiente.
+- **Menú CRT diegético e interactivo**: el monitor 3D es el menú real. La UI vive en un `SubViewport` y el ratón se proyecta sobre la pantalla; el menú 2D ya no se usa.
+- Mundo 3D procedural: taller, banco, teléfono, CRT, herramientas, cliente esperando, luces y partículas.
+- **Tres minijuegos 3D** sobre el teléfono, con una capa de **precisión** ligada a la ruta elegida.
+- **Diagnóstico por evidencias** y **plan de reparación**: inspección, ruta, pieza, ejecución y prueba.
+- **Rutas con coste, tiempo, riesgo y fiabilidad**; causas secundarias telegrafiadas y desbloqueables con microscopio.
+- **Clientes con presencia y paciencia**: El Dramático, La Influencer y El Rival, con diálogo, amenazas cómicas, calma, grabación y sabotaje.
+- **Campaña de 4 semanas** con una sola moneda (Fama), contratos semanales, notas S/A/B/C y desbloqueos por hitos.
+- **Ocho eventos** de barrio, terror analógico y comedia negra, algunos encadenados con clientes y el edificio.
 - **Propinas, rachas, reseñas, sellos y animaciones de recompensa**.
-- Guardado con migración de la versión 1 del esquema.
+- Guardado con migración del esquema 1 al 3.
 
-La UI sigue siendo un overlay CRT con transiciones y foco de cámara; todavía no es una pantalla 3D interactiva completa. El arte 3D es procedural y está en pulido. Android no se ha probado.
+La pantalla de gestión del taller sigue siendo un overlay CRT sobre el mundo 3D; el menú, en cambio, ya es la terminal 3D. El arte es procedural y está en pulido. Android no se ha probado.
 
 El prototipo 2D anterior se conserva en la rama **`prototype/2d-manual`**.
 
 ## Concepto
 
-Cada partida es una semana de trabajo. Recibes encargos, diagnosticas con información incompleta, compras piezas y reparas. El reloj avanza por acción; el alquiler vence al final. Si la caja queda en negativo o la reputación llega a cero, el taller cierra.
+Cada partida es una semana de trabajo. Recibes encargos, diagnosticas con información incompleta, planificas la reparación, compras piezas y reparas. El reloj avanza por acción; el alquiler vence al final. Si la caja queda en negativo o la reputación llega a cero, el taller cierra. Cuatro semanas forman una campaña; la fama desbloquea mejoras que cambian decisiones.
 
-- **Bucle**: ticket → lecturas → hipótesis → pieza → reparación 3D → entrega/reseña → noche.
-- **Run**: 3 días, 8 casos, 2-3 encargos por día.
-- **Fallo**: caja negativa al cerrar o reputación a 0.
-- **Meta**: al ganar se desbloquea el limpiador ultrasónico.
+- **Bucle**: ticket → lecturas → hipótesis → inspección → ruta → pieza → reparación 3D → entrega/reseña → noche.
+- **Run**: 3 días, 2-3 encargos por día, 11 casos posibles.
+- **Campaña**: 4 semanas, 12 días, 3-5 horas; contratos y desbloqueos por hitos.
+- **Fallo**: caja negativa al cerrar, reputación a 0 o alquiler impagado.
 - **Estética**: PS1/PSX, texturas generadas de 64 px, dithering, niebla, CRT/VHS, taller low-poly.
 
 ## Diagnóstico
@@ -38,14 +42,25 @@ Los síntomas se solapan: “no carga” puede ser batería, puerto u oxidación
 - **Cliente exigente**: si entregas sin evidencia completa, hay reclamación: pago al 65%, sin propina y reseña mala.
 - Fallar una hipótesis cuesta 20 min y 3 de reputación.
 
+## Plan de reparación
+
+Después del diagnóstico, el jugador decide **cómo** reparar:
+
+- **Inspeccionar** la causa secundaria: 10 min; el microscopio la revela antes.
+- **Elegir ruta**: cada avería ofrece tres rutas con coste, tiempo, riesgo y precisión distintos. Ejemplos: calor/púa, disolvente o estación de calor; limpiar, resoldar o sustituir el puerto; limpieza superficial o profunda.
+- **Elegir pieza**: original, compatible o usada; la fiabilidad se combina con el riesgo de la ruta.
+- **Reparar**: el minijuego 3D recibe una precisión extra; las tolerancias se estrechan y el tiempo límite baja.
+- **Causa secundaria**: una complicación telegrafiada (18-30% habitual) añade tiempo, dificultad y riesgo. Se puede inspeccionar antes o descubrir durante la reparación.
+
 ## Recompensas
 
-- **Reparación perfecta** (≥90): propina base de $8.
+- **Reparación perfecta** (≥85): propina base de $8.
 - **Racha**: +$2 por entrega previa, hasta +$10.
-- **Reseña** de 1 a 5 estrellas según perfección, puntualidad, calidad, fiabilidad, reputación y reclamación.
+- **Reseña** de 1 a 5 estrellas según perfección, puntualidad, calidad, fiabilidad, reputación, paciencia y reclamación.
 - La racha se rompe al fallar, abandonar, reclamar o cerrar el día con un encargo abierto.
 - Sellos “PERFECTO”, “RACHA xN”, “PROPINA +$X” y “RECLAMACIÓN”, texto flotante, flashes, glitch y contador de caja animado.
 - Resumen diario con caja, propinas, perfectas, racha y mejor reparación.
+- **Fama** al cerrar la semana: nota S/A/B/C, contrato y próximo hito visible.
 
 ## Requisitos
 
@@ -66,9 +81,10 @@ También puedes abrir `project.godot` con Godot 4.7.2.
 ## Controles
 
 - Ratón: apuntar, pulsar y arrastrar.
+- **Menú CRT**: apunta al monitor y pulsa sus botones. El terminal captura el ratón mediante proyección 3D.
 - Cámara fija en el banco; las transiciones de cámara las controla el juego.
 - En los minijuegos 3D: mantener y arrastrar sobre el teléfono.
-- La HUD muestra tiempo, progreso, daño y calor.
+- La HUD muestra tiempo, progreso, daño, calor y la ruta elegida.
 - El guardado es automático tras cada acción importante.
 
 ## Pruebas y calidad
@@ -80,20 +96,21 @@ También puedes abrir `project.godot` con Godot 4.7.2.
 ./scripts/test.ps1
 ```
 
-- **48 pruebas** de core/contenido con gdUnit4 6.2.3 en headless.
-- Scripts de humo en `scripts/`: run completa, minijuegos, UI, reanudación y capturas.
-- El flujo de UI se prueba pulsando botones reales y ejecutando la ruta 3D de reparación.
+- **75 pruebas** de core/contenido con gdUnit4 6.2.3 en headless.
+- Scripts de humo en `scripts/`: run completa, minijuegos, UI, **clic real en el CRT**, reanudación y capturas.
+- El flujo de UI se prueba pulsando botones reales, eligiendo ruta y ejecutando la ruta 3D de reparación.
+- `smoke_crt_input.gd` proyecta un clic del mundo 3D al `SubViewport` del monitor.
 
 ## Estructura
 
 ```
-src/core/       Lógica pura: run, economía, diagnóstico, reparación, recompensas
-src/entities/   Modelos de contenido y ContentDB
+src/core/       Lógica pura: run, economía, diagnóstico, reparación, plan, paciencia, campaña
+src/entities/   Modelos de contenido, rutas, complicaciones y ContentDB
 src/config/     Datos de contenido y balance
 src/systems/    GameSession, guardado y SFX
 scenes/3d/      Mundo procedural, texturas, shaders y minijuegos 3D
-scenes/screens/ Menú, taller, cierre de día y final (CRT)
-scenes/main.gd  Escena 3D + capas de UI, feedback y postproceso
+scenes/screens/ Terminal CRT, taller, cierre de día y final
+scenes/main.gd  Escena 3D + capas de UI, feedback, postproceso e input del CRT
 tests/          gdUnit4
 scripts/        Ejecución, lint, formato, pruebas y capturas
 docs/           Arquitectura, gameplay y ADR
@@ -101,12 +118,12 @@ docs/           Arquitectura, gameplay y ADR
 
 ## Limitaciones conocidas
 
-- La UI sigue siendo un overlay CRT: las transiciones y el foco de cámara ayudan, pero no es una terminal 3D interactiva completa.
+- La **pantalla de gestión** del taller sigue siendo un overlay CRT sobre el mundo 3D; el menú ya es la terminal 3D. Llevar toda la gestión al monitor es el siguiente paso natural.
 - El arte 3D es procedural y todavía tiene aristas: modelos y animaciones se siguen puliendo.
-- Algunos rótulos/objetivos 3D pueden competir con la HUD; se está ajustando.
+- El cliente que espera se ve como silueta de fondo; la presencia principal llega por sonido, toast, paciencia y diálogo.
 - Android no verificado.
 - La UI usa una fuente del sistema; para distribuir hay que empaquetar una OFL.
-- No hay causa secundaria oculta completa: la reclamación por evidencia incompleta cubre parte de esa tensión.
+- La semana larga de 5 días y el final del edificio quedan para v0.5.
 
 ## Documentación
 

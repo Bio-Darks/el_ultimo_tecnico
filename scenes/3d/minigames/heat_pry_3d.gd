@@ -64,8 +64,11 @@ func get_status() -> Dictionary:
 
 
 func _apply_difficulty() -> void:
-	green_min = clampf(42.0 + difficulty * 16.0 - tool_bonus * 12.0, 30.0, 70.0)
-	green_max = clampf(84.0 - difficulty * 8.0 + tool_bonus * 10.0, green_min + 14.0, 94.0)
+	green_min = clampf(42.0 + difficulty * 16.0 - tool_bonus * 12.0 + precision * 14.0, 28.0, 76.0)
+	green_max = clampf(
+		84.0 - difficulty * 8.0 + tool_bonus * 10.0 - precision * 12.0, green_min + 10.0, 94.0
+	)
+	time_limit = maxf(28.0, 42.0 - precision * 12.0)
 
 
 func _build_phone() -> void:

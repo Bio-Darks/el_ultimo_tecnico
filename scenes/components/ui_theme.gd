@@ -167,7 +167,9 @@ static func _tween_button(
 ) -> void:
 	if not button.is_inside_tree():
 		return
-	var previous: Variant = button.get_meta("ui_feedback_tween", null)
+	var previous: Variant = null
+	if button.has_meta("ui_feedback_tween"):
+		previous = button.get_meta("ui_feedback_tween")
 	if previous is Tween:
 		var previous_tween: Tween = previous
 		if previous_tween.is_valid():

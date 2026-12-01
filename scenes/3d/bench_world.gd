@@ -16,8 +16,8 @@ const BENCH_CAMERA_POS := Vector3(0.0, 1.10, -0.18)
 const BENCH_CAMERA_TARGET := Vector3(0.0, 0.86, -0.70)
 const PHONE_CAMERA_POS := Vector3(0.0, 1.32, -0.22)
 const PHONE_CAMERA_TARGET := Vector3(0.0, 0.86, -0.70)
-const CRT_CAMERA_POS := Vector3(-0.1, 1.0, -0.62)
-const CRT_CAMERA_TARGET := Vector3(-0.28, 0.95, -0.95)
+const CRT_CAMERA_POS := Vector3(-0.218, 0.951, -0.834)
+const CRT_CAMERA_TARGET := Vector3(-0.298, 0.951, -0.972)
 const MINIGAME_CAMERA_POS := Vector3(0.0, 1.34, -0.42)
 const MINIGAME_CAMERA_TARGET := Vector3(0.0, 0.87, -0.64)
 
@@ -35,6 +35,13 @@ var target_board: Node3D
 
 var camera: Camera3D
 var crt_display: CrtDisplay
+var client_shadow: Node3D
+
+var _client_label: Label3D
+var _client_quote: Label3D
+var _client_light: OmniLight3D
+var _upgrade_props: Dictionary = {}
+var _client_tween: Tween
 
 var _phone_root: Node3D
 var _cover_root: Node3D
@@ -71,11 +78,13 @@ func _ready() -> void:
 	ToolBenchBuilder.build(self)
 	_build_phone()
 	_build_crt()
+	_build_client_presence()
 	_build_lights()
 	_build_effects()
 	_build_camera()
 	_build_auto_stop_timer()
 	set_case(null, null)
+	set_waiting_client(null)
 
 
 func _process(delta: float) -> void:
@@ -112,6 +121,63 @@ func set_case(_case_model: CaseModel, fault: FaultModel) -> void:
 		_screen_root.visible = true
 
 
+func set_waiting_client(client: ClientModel) -> void:
+	if client_shadow == null:
+		return
+	var waiting := client != null
+	client_shadow.visible = waiting
+	if _client_light != null:
+		_client_light.light_energy = 0.65 if waiting else 0.0
+	if not waiting:
+		return
+	if _client_label != null:
+		_client_label.text = "%s\n%s" % [client.name.to_upper(), client.tag.to_upper()]
+	if _client_quote != null:
+		_client_quote.text = "«%s»" % client.quote
+		_client_quote.modulate.a = 0.0
+		var quote_tween := create_tween()
+		quote_tween.tween_property(_client_quote, "modulate:a", 0.85, 0.35)
+
+
+func play_client_arrival(client: ClientModel) -> void:
+	set_waiting_client(client)
+	if client_shadow == null:
+		return
+	if _client_tween != null and _client_tween.is_valid():
+		_client_tween.kill()
+	client_shadow.scale = Vector3(0.92, 0.92, 0.92)
+	client_shadow.position.y = 0.02
+	_client_tween = create_tween()
+	_client_tween.set_parallel(true)
+	_client_tween.tween_property(client_shadow, "scale", Vector3.ONE, 0.32).set_trans(
+		Tween.TRANS_BACK
+	)
+	_client_tween.tween_property(client_shadow, "position:y", 0.0, 0.32)
+	if crt_display != null:
+		crt_display.pulse_glitch(0.55)
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.play("knock")
+	PropKit.floating_text(self, "TOC TOC", Color(1.0, 0.55, 0.3), Vector3(0.55, 1.35, -1.5), 18)
+
+
+func play_client_bark(text: String) -> void:
+	if text == "":
+		return
+	if _client_quote != null:
+		_client_quote.text = "«%s»" % text
+		_client_quote.modulate.a = 1.0
+	if crt_display != null:
+		crt_display.pulse_glitch(0.3)
+
+
+func set_upgrades(upgrades: Array[String]) -> void:
+	for id in _upgrade_props:
+		var node: Node3D = _upgrade_props[id]
+		if node != null:
+			node.visible = upgrades.has(str(id))
+
+
 func focus_bench(animated: bool = true) -> void:
 	_focus("bench", animated)
 
@@ -124,7 +190,9 @@ func focus_crt(animated: bool = true) -> void:
 	_focus("crt", animated)
 
 
-func start_minigame(minigame_id: String, difficulty: float, tool_bonus: float) -> Node3D:
+func start_minigame(
+	minigame_id: String, difficulty: float, tool_bonus: float, modifiers: Dictionary = {}
+) -> Node3D:
 	if _minigame != null:
 		stop_minigame()
 	_minigame_active = true
@@ -141,7 +209,7 @@ func start_minigame(minigame_id: String, difficulty: float, tool_bonus: float) -
 	game.name = "RepairMinigame3D"
 	game.position = WORK_ANCHOR + Vector3(0.0, 0.004, 0.0)
 	if game.has_method("setup"):
-		game.setup(difficulty, tool_bonus)
+		game.setup(difficulty, tool_bonus, modifiers)
 	add_child(game)
 	if game.has_signal("finished"):
 		game.connect("finished", _on_minigame_finished)
@@ -669,6 +737,99 @@ func _build_crt() -> void:
 # ---------------------------------------------------------------------------
 
 
+func _build_client_presence() -> void:
+	client_shadow = Node3D.new()
+	client_shadow.name = "WaitingClient"
+	client_shadow.position = Vector3(0.55, 0.0, -1.5)
+	client_shadow.rotation_degrees = Vector3(0, -10, 0)
+	add_child(client_shadow)
+	var shadow_mat := ProcTextures.make_color_material(
+		Color(0.018, 0.016, 0.014), Color(0.12, 0.02, 0.01), 0.08
+	)
+	var coat_mat := ProcTextures.make_color_material(
+		Color(0.025, 0.022, 0.019), Color(0.2, 0.03, 0.015), 0.12
+	)
+	PropKit.box(client_shadow, Vector3(0.34, 0.78, 0.2), Vector3(0, 0.98, 0), coat_mat)
+	PropKit.box(client_shadow, Vector3(0.4, 0.12, 0.22), Vector3(0, 1.36, 0), coat_mat)
+	PropKit.sphere(client_shadow, 0.11, Vector3(0, 1.53, 0), shadow_mat, 8, 5)
+	PropKit.box(client_shadow, Vector3(0.1, 0.78, 0.12), Vector3(-0.1, 0.39, 0), shadow_mat)
+	PropKit.box(client_shadow, Vector3(0.1, 0.78, 0.12), Vector3(0.1, 0.39, 0), shadow_mat)
+	PropKit.box(client_shadow, Vector3(0.12, 0.34, 0.12), Vector3(-0.24, 1.08, 0.03), coat_mat)
+	PropKit.box(client_shadow, Vector3(0.12, 0.34, 0.12), Vector3(0.24, 1.08, 0.03), coat_mat)
+	_client_label = PropKit.billboard_label(
+		client_shadow, "CLIENTE", Vector3(0, 1.82, 0), 15, Color(1.0, 0.62, 0.35), 0.0011, 2
+	)
+	_client_quote = PropKit.billboard_label(
+		client_shadow, "", Vector3(0, 1.68, 0), 9, Color(0.9, 0.82, 0.62), 0.0009, 2
+	)
+	_client_light = OmniLight3D.new()
+	_client_light.name = "ClientRim"
+	_client_light.position = Vector3(0.55, 1.15, -1.62)
+	_client_light.light_color = Color(0.9, 0.08, 0.03)
+	_client_light.light_energy = 0.0
+	_client_light.omni_range = 1.6
+	_client_light.shadow_enabled = false
+	add_child(_client_light)
+	client_shadow.visible = false
+	_build_upgrade_props()
+
+
+func _build_upgrade_props() -> void:
+	var metal := ProcTextures.make_material("metal", 221, Color(0.46, 0.46, 0.4))
+	var dark := ProcTextures.make_color_material(Color(0.035, 0.035, 0.03))
+	var glass := ProcTextures.make_color_material(
+		Color(0.05, 0.10, 0.11), Color(0.12, 0.35, 0.4), 0.5, true
+	)
+	var microscope := Node3D.new()
+	microscope.name = "Microscope"
+	microscope.position = Vector3(-0.58, 0.832, -1.1)
+	microscope.rotation_degrees = Vector3(0, 18, 0)
+	add_child(microscope)
+	PropKit.box(microscope, Vector3(0.16, 0.035, 0.12), Vector3.ZERO, metal)
+	PropKit.cylinder(microscope, 0.012, 0.28, Vector3(-0.03, 0.15, 0), metal, Vector3(0, 0, -12), 8)
+	PropKit.box(microscope, Vector3(0.12, 0.012, 0.02), Vector3(0.03, 0.24, 0), metal)
+	PropKit.cylinder(microscope, 0.018, 0.1, Vector3(0.07, 0.2, 0), dark, Vector3(0, 0, 8), 8)
+	PropKit.cylinder(microscope, 0.012, 0.02, Vector3(0.08, 0.14, 0), glass, Vector3.ZERO, 8)
+	PropKit.sphere(
+		microscope,
+		0.008,
+		Vector3(0.08, 0.12, 0),
+		ProcTextures.make_color_material(Color(0.5, 0.9, 0.6), Color(0.4, 1.0, 0.5), 1.2, true),
+		6,
+		4
+	)
+	microscope.visible = false
+	_upgrade_props["microscope"] = microscope
+
+	var agenda := Node3D.new()
+	agenda.name = "Agenda"
+	agenda.position = Vector3(-0.64, 0.832, -0.43)
+	agenda.rotation_degrees = Vector3(0, -24, 0)
+	add_child(agenda)
+	PropKit.box(agenda, Vector3(0.2, 0.008, 0.14), Vector3.ZERO, dark)
+	PropKit.box(
+		agenda,
+		Vector3(0.18, 0.004, 0.12),
+		Vector3(0, 0.007, 0),
+		ProcTextures.make_color_material(Color(0.55, 0.50, 0.38))
+	)
+	for index in 3:
+		PropKit.box(
+			agenda,
+			Vector3(0.12, 0.001, 0.002),
+			Vector3(-0.01, 0.01, -0.03 + index * 0.03),
+			ProcTextures.make_color_material(Color(0.08, 0.09, 0.07))
+		)
+	PropKit.box(
+		agenda,
+		Vector3(0.035, 0.001, 0.02),
+		Vector3(0.055, 0.011, 0.04),
+		ProcTextures.make_color_material(Color(0.5, 0.08, 0.04), Color(0.8, 0.08, 0.04), 0.4, true)
+	)
+	agenda.visible = false
+	_upgrade_props["agenda"] = agenda
+
+
 func _build_lights() -> void:
 	var tube_mesh := PropKit.box(
 		self,
@@ -682,7 +843,7 @@ func _build_lights() -> void:
 	_fluorescent.name = "Fluorescent"
 	_fluorescent.position = Vector3(0.0, 2.32, -0.9)
 	_fluorescent.light_color = Color(0.64, 0.80, 0.65)
-	_fluorescent.light_energy = 0.4
+	_fluorescent.light_energy = 0.52
 	_fluorescent.omni_range = 6.5
 	_fluorescent.shadow_enabled = true
 	_fluorescent.shadow_bias = 0.08
@@ -729,8 +890,8 @@ func _build_lights() -> void:
 	desk_fill.name = "DeskFill"
 	desk_fill.position = Vector3(0.0, 1.16, -0.42)
 	desk_fill.light_color = Color(1.0, 0.76, 0.52)
-	desk_fill.light_energy = 0.15
-	desk_fill.omni_range = 1.9
+	desk_fill.light_energy = 0.22
+	desk_fill.omni_range = 2.1
 	desk_fill.shadow_enabled = false
 	add_child(desk_fill)
 
@@ -738,8 +899,8 @@ func _build_lights() -> void:
 	work_fill.name = "WorkFill"
 	work_fill.position = Vector3(0.02, 1.2, -0.68)
 	work_fill.light_color = Color(1.0, 0.80, 0.58)
-	work_fill.light_energy = 0.62
-	work_fill.omni_range = 1.7
+	work_fill.light_energy = 0.82
+	work_fill.omni_range = 1.9
 	work_fill.shadow_enabled = false
 	add_child(work_fill)
 
@@ -747,10 +908,19 @@ func _build_lights() -> void:
 	tool_fill.name = "ToolFill"
 	tool_fill.position = Vector3(0.52, 1.05, -0.95)
 	tool_fill.light_color = Color(1.0, 0.68, 0.42)
-	tool_fill.light_energy = 0.7
-	tool_fill.omni_range = 1.35
+	tool_fill.light_energy = 0.8
+	tool_fill.omni_range = 1.45
 	tool_fill.shadow_enabled = false
 	add_child(tool_fill)
+
+	var front_fill := OmniLight3D.new()
+	front_fill.name = "FrontFill"
+	front_fill.position = Vector3(0.0, 1.05, -0.05)
+	front_fill.light_color = Color(0.8, 0.88, 0.78)
+	front_fill.light_energy = 0.28
+	front_fill.omni_range = 2.2
+	front_fill.shadow_enabled = false
+	add_child(front_fill)
 
 
 func _build_camera() -> void:
@@ -840,7 +1010,7 @@ func _camera_pose(mode: String) -> Dictionary:
 			return {
 				"position": CRT_CAMERA_POS,
 				"target": CRT_CAMERA_TARGET,
-				"fov": 54.0,
+				"fov": 66.0,
 			}
 		"minigame":
 			return {
@@ -992,3 +1162,49 @@ func _build_effects() -> void:
 	_success_light.omni_range = 1.6
 	_success_light.shadow_enabled = false
 	add_child(_success_light)
+
+	var rain_splash := CPUParticles3D.new()
+	rain_splash.name = "WindowRainSplash"
+	rain_splash.amount = 30
+	rain_splash.lifetime = 0.45
+	rain_splash.preprocess = 0.45
+	rain_splash.position = Vector3(-1.9, 0.52, -2.15)
+	rain_splash.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain_splash.emission_box_extents = Vector3(0.4, 0.01, 0.1)
+	rain_splash.direction = Vector3(0.0, 1.0, 0.2)
+	rain_splash.spread = 55.0
+	rain_splash.gravity = Vector3(0.0, -1.6, 0.1)
+	rain_splash.initial_velocity_min = 0.06
+	rain_splash.initial_velocity_max = 0.22
+	rain_splash.scale_amount_min = 0.4
+	rain_splash.scale_amount_max = 1.0
+	rain_splash.color = Color(0.5, 0.7, 0.95, 0.42)
+	var splash_quad := QuadMesh.new()
+	splash_quad.size = Vector2(0.003, 0.003)
+	rain_splash.mesh = splash_quad
+	rain_splash.material_override = PropKit.particle_material(Color.WHITE, 0.9, true)
+	rain_splash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rain_splash)
+
+	var lamp_motes := CPUParticles3D.new()
+	lamp_motes.name = "LampMotes"
+	lamp_motes.amount = 28
+	lamp_motes.lifetime = 7.0
+	lamp_motes.preprocess = 7.0
+	lamp_motes.position = Vector3(0.55, 1.15, -0.95)
+	lamp_motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	lamp_motes.emission_sphere_radius = 0.24
+	lamp_motes.direction = Vector3(0.0, -1.0, 0.0)
+	lamp_motes.spread = 30.0
+	lamp_motes.gravity = Vector3(0.0, 0.002, 0.0)
+	lamp_motes.initial_velocity_min = 0.003
+	lamp_motes.initial_velocity_max = 0.012
+	lamp_motes.scale_amount_min = 0.5
+	lamp_motes.scale_amount_max = 1.2
+	lamp_motes.color = Color(1.0, 0.86, 0.6, 0.35)
+	var mote_quad := QuadMesh.new()
+	mote_quad.size = Vector2(0.003, 0.003)
+	lamp_motes.mesh = mote_quad
+	lamp_motes.material_override = PropKit.particle_material(Color.WHITE, 1.2, false)
+	lamp_motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lamp_motes)

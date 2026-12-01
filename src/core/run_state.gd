@@ -25,20 +25,39 @@ var perfect_repairs: int = 0
 var tips_earned: int = 0
 var last_review: Dictionary = {}
 var day_stats: Dictionary = {"delivered": 0, "perfect": 0, "tips": 0, "best_score": 0.0}
+var week: int = 1
+var upgrades: Array[String] = []
+var contract_id: String = ""
+var fame_earned: int = 0
+var claims: int = 0
+var rejected_cases: Array[String] = []
+var rejections_left: int = 0
+var rent_modifier: int = 0
 
 
-func start(seed: int, unlocked_tools: Array[String], case_ids: Array[String]) -> void:
+func start(
+	seed: int,
+	unlocked_tools: Array[String],
+	case_ids: Array[String],
+	start_week: int = 1,
+	unlocked_upgrades: Array[String] = [],
+	start_contract_id: String = ""
+) -> void:
 	day = 1
+	week = clampi(start_week, 1, GameData.CAMPAIGN_WEEKS)
 	time_minutes = GameData.DAY_START_MINUTES
 	cash = GameData.START_CASH
 	reputation = GameData.START_REPUTATION
 	owned_tools = unlocked_tools.duplicate()
+	upgrades = unlocked_upgrades.duplicate()
+	contract_id = start_contract_id
 	rng_seed = seed
 	rng_state = seed
 	case_deck = CaseSelector.shuffle_deck(case_ids, seed)
 	queue.clear()
 	completed_cases.clear()
 	expired_cases.clear()
+	rejected_cases.clear()
 	active_case = {}
 	event_history.clear()
 	flags.clear()
@@ -51,6 +70,10 @@ func start(seed: int, unlocked_tools: Array[String], case_ids: Array[String]) ->
 	perfect_repairs = 0
 	tips_earned = 0
 	last_review = {}
+	fame_earned = 0
+	claims = 0
+	rejections_left = GameData.AGENDA_REJECTIONS if upgrades.has("agenda") else 0
+	rent_modifier = 0
 	day_stats = {"delivered": 0, "perfect": 0, "tips": 0, "best_score": 0.0}
 	draw_day_queue()
 
@@ -63,6 +86,33 @@ func draw_day_queue() -> void:
 		if case_deck.is_empty():
 			break
 		queue.append(case_deck.pop_front())
+	var extra := int(flags.get("next_day_extra_case", 0))
+	if extra > 0:
+		for _i in extra:
+			if case_deck.is_empty():
+				break
+			queue.append(case_deck.pop_front())
+	elif extra < 0:
+		for _i in absi(extra):
+			if queue.size() <= 1:
+				break
+			queue.pop_back()
+	var forced_case := str(flags.get("next_day_case", ""))
+	if forced_case != "" and not queue.has(forced_case):
+		queue.append(forced_case)
+	flags.erase("next_day_extra_case")
+	flags.erase("next_day_case")
+
+
+func preview_next_day_queue(count: int = 3) -> Array[String]:
+	var result: Array[String] = []
+	var safe_count := maxi(0, count)
+	for index in mini(safe_count, case_deck.size()):
+		result.append(case_deck[index])
+	var forced_case := str(flags.get("next_day_case", ""))
+	if forced_case != "" and not result.has(forced_case):
+		result.append(forced_case)
+	return result
 
 
 func advance_day() -> void:
@@ -71,8 +121,22 @@ func advance_day() -> void:
 	flags.erase("next_day_time_penalty")
 	day_closed = false
 	pending_event_id = ""
+	rejections_left = GameData.AGENDA_REJECTIONS if upgrades.has("agenda") else 0
 	day_stats = {"delivered": 0, "perfect": 0, "tips": 0, "best_score": 0.0}
 	draw_day_queue()
+
+
+func current_rent() -> int:
+	return maxi(0, GameData.RENT + (week - 1) * GameData.RENT_PER_WEEK + rent_modifier)
+
+
+func reject_case(case_id: String) -> bool:
+	if rejections_left <= 0 or not queue.has(case_id):
+		return false
+	queue.erase(case_id)
+	rejected_cases.append(case_id)
+	rejections_left -= 1
+	return true
 
 
 func formatted_time() -> String:
@@ -114,9 +178,12 @@ func active_case_id() -> String:
 	return str(active_case.get("case_id", ""))
 
 
-func start_case(case_id: String) -> void:
+func start_case(
+	case_id: String, patience_max: int = 100, archetype: String = "normal", tip_bonus: int = 0
+) -> void:
 	var tested: Array[String] = []
 	var clues: Array[String] = []
+	var safe_patience := maxi(1, patience_max)
 	active_case = {
 		"case_id": case_id,
 		"tested": tested,
@@ -133,7 +200,100 @@ func start_case(case_id: String) -> void:
 		"repair_done": false,
 		"repair_failed": false,
 		"repair_result": {},
+		"patience": safe_patience,
+		"patience_max": safe_patience,
+		"patience_lost": false,
+		"client_archetype": archetype,
+		"tip_bonus": maxi(0, tip_bonus),
+		"calmed": false,
+		"calm_used": false,
+		"recording": false,
+		"recording_decided": false,
+		"rival_choice": "",
+		"route_id": "",
+		"route_name": "",
+		"route_cost_paid": 0,
+		"route_time": 0,
+		"route_risk": 0.0,
+		"route_precision": 0.0,
+		"complication_id": "",
+		"complication_name": "",
+		"complication_text": "",
+		"complication_hint": "",
+		"complication_known": false,
+		"complication_inspected": false,
+		"complication_extra_time": 0,
+		"complication_difficulty": 0.0,
+		"complication_risk": 0.0,
 	}
+
+
+func set_route(
+	route_id: String, route_name: String, cost_paid: int, time: int, risk: float, precision: float
+) -> void:
+	active_case["route_id"] = route_id
+	active_case["route_name"] = route_name
+	active_case["route_cost_paid"] = cost_paid
+	active_case["route_time"] = time
+	active_case["route_risk"] = risk
+	active_case["route_precision"] = precision
+
+
+func set_complication(
+	complication_id: String,
+	complication_name: String,
+	complication_text: String,
+	complication_hint: String,
+	extra_time: int,
+	difficulty: float,
+	risk: float,
+	known: bool
+) -> void:
+	active_case["complication_id"] = complication_id
+	active_case["complication_name"] = complication_name
+	active_case["complication_text"] = complication_text
+	active_case["complication_hint"] = complication_hint
+	active_case["complication_extra_time"] = extra_time
+	active_case["complication_difficulty"] = difficulty
+	active_case["complication_risk"] = risk
+	active_case["complication_known"] = known
+
+
+func reveal_complication() -> void:
+	active_case["complication_known"] = true
+	active_case["complication_inspected"] = true
+
+
+func set_recording(allowed: bool) -> void:
+	active_case["recording"] = allowed
+	active_case["recording_decided"] = true
+
+
+func set_rival_choice(choice: String) -> void:
+	active_case["rival_choice"] = choice
+
+
+func calm_client(restore: int) -> void:
+	var current := int(active_case.get("patience", 0))
+	var maximum := int(active_case.get("patience_max", 100))
+	active_case["patience"] = mini(maximum, current + maxi(0, restore))
+	active_case["calm_used"] = true
+	active_case["calmed"] = true
+
+
+func drain_patience(action: String) -> int:
+	if active_case.is_empty():
+		return 0
+	var archetype := str(active_case.get("client_archetype", "normal"))
+	var amount := Patience.drain(action, archetype)
+	if amount <= 0:
+		return 0
+	var current := int(active_case.get("patience", 0))
+	var next := maxi(0, current - amount)
+	active_case["patience"] = next
+	if next <= 0:
+		active_case["patience_lost"] = true
+	return amount
 
 
 func has_test(test_id: String) -> bool:
@@ -269,6 +429,14 @@ func to_dict() -> Dictionary:
 		"tips_earned": tips_earned,
 		"last_review": last_review.duplicate(true),
 		"day_stats": day_stats.duplicate(true),
+		"week": week,
+		"upgrades": upgrades.duplicate(),
+		"contract_id": contract_id,
+		"fame_earned": fame_earned,
+		"claims": claims,
+		"rejected_cases": rejected_cases.duplicate(),
+		"rejections_left": rejections_left,
+		"rent_modifier": rent_modifier,
 	}
 
 
@@ -302,6 +470,14 @@ static func from_dict(data: Dictionary) -> RunState:
 	state.tips_earned = maxi(0, int(data.get("tips_earned", 0)))
 	state.last_review = _normalize_review(data.get("last_review", {}))
 	state.day_stats = _normalize_day_stats(data.get("day_stats", {}))
+	state.week = clampi(int(data.get("week", 1)), 1, GameData.CAMPAIGN_WEEKS)
+	state.upgrades = _to_string_array(data.get("upgrades", []))
+	state.contract_id = str(data.get("contract_id", ""))
+	state.fame_earned = maxi(0, int(data.get("fame_earned", 0)))
+	state.claims = maxi(0, int(data.get("claims", 0)))
+	state.rejected_cases = _to_string_array(data.get("rejected_cases", []))
+	state.rejections_left = maxi(0, int(data.get("rejections_left", 0)))
+	state.rent_modifier = int(data.get("rent_modifier", 0))
 	state.active_case = _normalize_active_case(data.get("active_case", {}))
 	return state
 
@@ -338,6 +514,12 @@ static func _normalize_review(value: Variant) -> Dictionary:
 		"reputation_delta": int(data.get("reputation_delta", 0)),
 		"reputation_total": int(data.get("reputation_total", 0)),
 		"cash_total": maxi(0, int(data.get("cash_total", 0))),
+		"patience_lost": bool(data.get("patience_lost", false)),
+		"recording": bool(data.get("recording", false)),
+		"calmed": bool(data.get("calmed", false)),
+		"rival_choice": str(data.get("rival_choice", "")),
+		"route_id": str(data.get("route_id", "")),
+		"complication_id": str(data.get("complication_id", "")),
 	}
 
 
@@ -363,6 +545,31 @@ static func _normalize_active_case(value: Variant) -> Dictionary:
 	active["repair_failed"] = bool(active.get("repair_failed", false))
 	if not active.get("repair_result", {}) is Dictionary:
 		active["repair_result"] = {}
+	active["patience"] = maxi(0, int(active.get("patience", GameData.PATIENCE_DEFAULT)))
+	active["patience_max"] = maxi(1, int(active.get("patience_max", GameData.PATIENCE_DEFAULT)))
+	active["patience_lost"] = bool(active.get("patience_lost", false))
+	active["client_archetype"] = str(active.get("client_archetype", "normal"))
+	active["tip_bonus"] = maxi(0, int(active.get("tip_bonus", 0)))
+	active["calmed"] = bool(active.get("calmed", false))
+	active["calm_used"] = bool(active.get("calm_used", false))
+	active["recording"] = bool(active.get("recording", false))
+	active["recording_decided"] = bool(active.get("recording_decided", false))
+	active["rival_choice"] = str(active.get("rival_choice", ""))
+	active["route_id"] = str(active.get("route_id", ""))
+	active["route_name"] = str(active.get("route_name", ""))
+	active["route_cost_paid"] = maxi(0, int(active.get("route_cost_paid", 0)))
+	active["route_time"] = maxi(0, int(active.get("route_time", 0)))
+	active["route_risk"] = float(active.get("route_risk", 0.0))
+	active["route_precision"] = float(active.get("route_precision", 0.0))
+	active["complication_id"] = str(active.get("complication_id", ""))
+	active["complication_name"] = str(active.get("complication_name", ""))
+	active["complication_text"] = str(active.get("complication_text", ""))
+	active["complication_hint"] = str(active.get("complication_hint", ""))
+	active["complication_known"] = bool(active.get("complication_known", false))
+	active["complication_inspected"] = bool(active.get("complication_inspected", false))
+	active["complication_extra_time"] = maxi(0, int(active.get("complication_extra_time", 0)))
+	active["complication_difficulty"] = float(active.get("complication_difficulty", 0.0))
+	active["complication_risk"] = float(active.get("complication_risk", 0.0))
 	return active
 
 

@@ -130,6 +130,66 @@ func test_schema_one_save_migrates_with_defaults() -> void:
 	assert_int(int(loaded.day_stats.get("delivered", -1))).is_equal(0)
 
 
+func test_new_campaign_and_patience_fields_round_trip() -> void:
+	var state := _new_state()
+	state.week = 3
+	state.upgrades = ["microscope", "agenda"]
+	state.contract_id = "w3_cash"
+	state.fame_earned = 7
+	state.claims = 1
+	state.rejections_left = 1
+	state.rent_modifier = 15
+	state.start_case("a", 60, "dramatic")
+	state.set_route("heat", "Calor y púa", 0, 30, 0.1, 0.0)
+	state.set_complication("screen_flex", "Flex tocado", "texto", "pista", 10, 0.12, 0.08, true)
+	state.drain_patience("visual")
+	var loaded := RunState.from_dict(state.to_dict())
+	assert_int(loaded.week).is_equal(3)
+	assert_array(loaded.upgrades).contains("microscope")
+	assert_str(loaded.contract_id).is_equal("w3_cash")
+	assert_int(loaded.fame_earned).is_equal(7)
+	assert_int(loaded.claims).is_equal(1)
+	assert_int(loaded.rent_modifier).is_equal(15)
+	assert_str(str(loaded.active_case.get("route_id", ""))).is_equal("heat")
+	assert_str(str(loaded.active_case.get("complication_name", ""))).is_equal("Flex tocado")
+	assert_bool(bool(loaded.active_case.get("complication_known", false))).is_true()
+	assert_int(int(loaded.active_case.get("patience", 0))).is_equal(46)
+
+
+func test_agenda_rejects_one_case_per_day() -> void:
+	var state := _new_state()
+	state.upgrades = ["agenda"]
+	state.rejections_left = 1
+	var case_id := state.queue[0]
+	assert_bool(state.reject_case(case_id)).is_true()
+	assert_bool(state.queue.has(case_id)).is_false()
+	assert_int(state.rejections_left).is_equal(0)
+	assert_array(state.rejected_cases).contains(case_id)
+	assert_bool(state.reject_case(state.queue[0])).is_false()
+
+
+func test_schema_two_save_migrates_with_defaults() -> void:
+	var state := _new_state()
+	var data := state.to_dict()
+	data["schema_version"] = 2
+	data.erase("week")
+	data.erase("upgrades")
+	data.erase("contract_id")
+	data.erase("fame_earned")
+	data.erase("claims")
+	data.erase("rejected_cases")
+	data.erase("rejections_left")
+	data.erase("rent_modifier")
+	var loaded := RunState.from_dict(data)
+	assert_object(loaded).is_not_null()
+	assert_int(loaded.week).is_equal(1)
+	assert_array(loaded.upgrades).is_empty()
+	assert_str(loaded.contract_id).is_equal("")
+	assert_int(loaded.fame_earned).is_equal(0)
+	assert_int(loaded.claims).is_equal(0)
+	assert_int(loaded.rent_modifier).is_equal(0)
+
+
 func test_record_delivery_updates_streak_and_day_stats() -> void:
 	var state := _new_state()
 	state.record_delivery(10, true, 95.0)

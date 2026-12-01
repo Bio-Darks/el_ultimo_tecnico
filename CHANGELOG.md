@@ -7,10 +7,51 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Planned
 
-- Terminal CRT interactiva dentro del mundo 3D.
-- Causas secundarias ocultas.
+- Gestión completa del taller dentro del CRT.
+- Semana larga de 5 días.
+- +4 averías y +4 clientes.
+- Arcos del edificio y final de campaña.
 - Fuente OFL empaquetada.
 - Android.
+
+## [0.4.0] — 2026-11-30
+
+### Added
+
+- Menú CRT interactivo en el `SubViewport` del monitor, con proyección del ratón 3D → UV y botones reales.
+- `CrtMenu`: campaña, fama, contrato, próximo hito, ayuda y confirmación dentro del terminal.
+- Plan de reparación con inspección, tres rutas por avería, coste/tiempo/riesgo/precisión y pieza.
+- Causas secundarias telegrafiadas (`ComplicationModel`) y microscopio que las revela.
+- Capa de precisión en los tres minijuegos 3D; las rutas estrechan tolerancias y tiempo.
+- Clientes `dramatico`, `influencer` y `rival` con paciencia, calma, grabación y sabotaje.
+- Paciencia por acción, barks, aviso de paciencia baja y abandono si se agota.
+- Campaña de 4 semanas (`Campaign`), Fama, notas S/A/B/C, contratos semanales y desbloqueos por hitos.
+- Tres mejoras nuevas: microscopio, estación de soldadura y agenda.
+- Agenda: previsualización de la cola siguiente y un rechazo por día.
+- Cinco eventos nuevos: gotera, Doña Carmen, rival enfrente, ticket sin cliente y contrato del edificio.
+- Efectos de evento: fama, modificador de alquiler, casos extra, banderas y descuentos.
+- Silueta de cliente esperando, luz de puerta, “TOC TOC”, partículas de lluvia y motas de lámpara.
+- Iluminación y postproceso ajustados; CRT más legible.
+- 27 pruebas nuevas; total 75.
+- `smoke_crt_input.gd`: clic real proyectado del mundo 3D al monitor.
+
+### Changed
+
+- La reparación perfecta baja de 90 a 85.
+- El tablero de hipótesis ya no muestra “Buscaría: …”.
+- El alquiler escala por semana de campaña (120/135/150/165 + modificadores).
+- El guardado sube al esquema 3 con semana, mejoras, contrato, fama, reclamaciones, rechazos y estado del plan.
+- El menú 2D queda solo como fallback técnico; el menú normal es el CRT.
+- La cámara del CRT se acerca al monitor para que la terminal sea legible.
+- El HUD de minijuego muestra ruta y causa secundaria.
+- La caja, la reputación y la paciencia condicionan propinas y reseñas.
+
+### Fixed
+
+- El evento con `client_flag` ya no falla cuando la opción no define banderas.
+- Los botones del CRT reciben clic, hover y foco a través del `SubViewport`.
+- La reanudación conserva el nuevo estado del plan y de la campaña.
+- El arranque de una nueva campaña tras completar las 4 semanas vuelve a la semana 1.
 
 ## [0.3.0] — 2026-11-30
 

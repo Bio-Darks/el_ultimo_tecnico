@@ -6,24 +6,57 @@ extends RefCounted
 ## Todo el contenido vive aquí para que la lógica y la UI no mezclen reglas con
 ## textos. Los modelos tipados se construyen en ContentDB.
 
-const SCHEMA_VERSION := 2
+const SCHEMA_VERSION := 3
 
 const MAX_DAYS := 3
+const CAMPAIGN_WEEKS := 4
 const DAY_START_MINUTES := 9 * 60
 const DAY_CLOSE_MINUTES := 19 * 60
 const START_CASH := 80
 const START_REPUTATION := 50
 const RENT := 120
+const RENT_PER_WEEK := 15
 const DAILY_EXPENSES := 10
-const CASES_PER_DAY := [3, 3, 2]
+const CASES_PER_DAY := [3, 3, 3]
 
 ## Reparación perfecta y recompensas.
-const PERFECT_SCORE := 90.0
+const PERFECT_SCORE := 85.0
 const PERFECT_TIP := 8
 const STREAK_TIP := 2
 const MAX_STREAK_TIP := 5
 const CLAIM_PAYMENT_RATE := 0.65
 const CLAIM_REPUTATION := -3
+
+## Planificación de la reparación.
+const INSPECT_COST := 10
+const CALM_COST := 10
+const CALM_CASH := 5
+const CALM_RESTORE := 35
+const COMPLICATION_BASE_CHANCE := 0.18
+const COMPLICATION_INCOMPLETE_BONUS := 0.10
+const COMPLICATION_DEMANDING_BONUS := 0.05
+const COMPLICATION_RIVAL_BONUS := 0.12
+const AGENDA_REJECTIONS := 1
+
+## Paciencia de los clientes. No es tiempo real: se gasta por acción.
+const PATIENCE_DEFAULT := 100
+const PATIENCE_DRAIN := {
+	"visual": 10,
+	"multimeter": 10,
+	"swap": 15,
+	"diagnosis": 5,
+	"wrong_guess": 25,
+	"inspect": 8,
+	"route": 5,
+	"part": 5,
+	"repair": 12,
+	"recording_forbidden": 15,
+}
+const PATIENCE_ARCHETYPE_MULT := {
+	"dramatic": 1.4,
+	"influencer": 1.05,
+	"rival": 0.8,
+}
 
 const COLORS := {
 	"paper": "f4ebd8",
@@ -176,6 +209,20 @@ const FAULTS := {
 		"minigame": "heat_pry",
 		"target": "screen",
 		"hint": "El módulo de imagen tiene marcas; el flex no muestra daño.",
+		"complication_hint": "Un crujido al mover el marco: el flex podría estar tocado.",
+		"complications":
+		[
+			{
+				"id": "screen_flex",
+				"name": "Flex tocado",
+				"hint": "El flex de imagen cruje al levantar el marco.",
+				"text":
+				"El flex de imagen está agrietado bajo el marco. Hay que tratarlo con cuidado.",
+				"extra_time": 10,
+				"difficulty": 0.12,
+				"risk": 0.08,
+			},
+		],
 		"difficulty": 1,
 	},
 	"battery":
@@ -236,6 +283,19 @@ const FAULTS := {
 		"minigame": "screws_connector",
 		"target": "battery",
 		"hint": "La célula no está a la vista; la holgura de la carcasa no basta.",
+		"complication_hint": "La tapa no cierra del todo: la célula podría estar hinchada.",
+		"complications":
+		[
+			{
+				"id": "battery_swollen",
+				"name": "Célula hinchada",
+				"hint": "La célula presiona la tapa desde dentro.",
+				"text": "La célula está hinchada. Hay que despresurizar antes de sacarla.",
+				"extra_time": 10,
+				"difficulty": 0.14,
+				"risk": 0.12,
+			},
+		],
 		"difficulty": 1,
 	},
 	"port":
@@ -296,6 +356,19 @@ const FAULTS := {
 		"minigame": "screws_connector",
 		"target": "charging_port",
 		"hint": "El puerto está sucio; la pata desplazada no explica todo.",
+		"complication_hint": "La pata 4 se mueve al apoyar el cable: podría estar levantada.",
+		"complications":
+		[
+			{
+				"id": "port_pad",
+				"name": "Pata levantada",
+				"hint": "La pata 4 se mueve al apoyar el cable.",
+				"text": "Una pata del puerto está levantada. Limpiar no basta: hay que resoldarla.",
+				"extra_time": 15,
+				"difficulty": 0.15,
+				"risk": 0.12,
+			},
+		],
 		"difficulty": 2,
 	},
 	"oxidation":
@@ -356,8 +429,186 @@ const FAULTS := {
 		"minigame": "cleaning",
 		"target": "board",
 		"hint": "Hay residuo bajo el blindaje; limpiar sin arrancar componentes.",
+		"complication_hint": "Huele a líquido viejo: podría haber corrosión bajo el blindaje.",
+		"complications":
+		[
+			{
+				"id": "oxidation_under",
+				"name": "Corrosión bajo el blindaje",
+				"hint": "El olor y el verdín apuntan debajo del blindaje.",
+				"text": "Hay corrosión bajo el blindaje. Limpiar solo la superficie no basta.",
+				"extra_time": 15,
+				"difficulty": 0.14,
+				"risk": 0.10,
+			},
+		],
 		"difficulty": 3,
 	},
+}
+
+## Rutas de reparación: cada avería ofrece varias soluciones con coste,
+## tiempo, riesgo y precisión distintos. `precision` positiva estrecha las
+## tolerancias del minijuego; negativa las ensancha.
+const REPAIR_ROUTES := {
+	"screen":
+	[
+		{
+			"id": "heat",
+			"name": "Calor y púa",
+			"description": "Ruta clásica: pistola de calor y púa. Barata, pero el flex sufre.",
+			"cost": 0,
+			"time": 30,
+			"difficulty": 0.0,
+			"risk": 0.10,
+			"precision": 0.0,
+			"requires_upgrade": "",
+			"minigame": "heat_pry",
+		},
+		{
+			"id": "solvent",
+			"name": "Disolvente",
+			"description": "Disuelve el adhesivo sin calor. Más lento, pero no deforma el marco.",
+			"cost": 6,
+			"time": 38,
+			"difficulty": 0.06,
+			"risk": 0.05,
+			"precision": 0.08,
+			"requires_upgrade": "",
+			"minigame": "heat_pry",
+		},
+		{
+			"id": "pro_heat",
+			"name": "Estación de calor",
+			"description": "Calor controlado por zona. Rápido y limpio; cuesta alquilarla.",
+			"cost": 14,
+			"time": 26,
+			"difficulty": -0.08,
+			"risk": 0.03,
+			"precision": -0.05,
+			"requires_upgrade": "",
+			"minigame": "heat_pry",
+		},
+	],
+	"battery":
+	[
+		{
+			"id": "careful",
+			"name": "Desconexión cuidadosa",
+			"description": "Sigue el flex y libera la célula sin forzar. La ruta segura.",
+			"cost": 0,
+			"time": 30,
+			"difficulty": 0.0,
+			"risk": 0.08,
+			"precision": 0.0,
+			"requires_upgrade": "",
+			"minigame": "screws_connector",
+		},
+		{
+			"id": "pry",
+			"name": "Palanca rápida",
+			"description":
+			"Mete la púa y saca la célula. Rápido; si está hinchada, puedes perforarla.",
+			"cost": 0,
+			"time": 20,
+			"difficulty": 0.10,
+			"risk": 0.26,
+			"precision": 0.08,
+			"requires_upgrade": "",
+			"minigame": "screws_connector",
+		},
+		{
+			"id": "bracket",
+			"name": "Soporte nuevo",
+			"description":
+			"Sustituye el soporte y la célula. Cuesta, pero elimina el riesgo de pinchazo.",
+			"cost": 12,
+			"time": 34,
+			"difficulty": -0.06,
+			"risk": 0.03,
+			"precision": -0.04,
+			"requires_upgrade": "",
+			"minigame": "screws_connector",
+		},
+	],
+	"port":
+	[
+		{
+			"id": "clean",
+			"name": "Limpiar y reasentar",
+			"description": "Limpia la pelusa y reasienta el flex. Barato; a veces vuelve.",
+			"cost": 0,
+			"time": 24,
+			"difficulty": 0.08,
+			"risk": 0.22,
+			"precision": 0.06,
+			"requires_upgrade": "",
+			"minigame": "screws_connector",
+		},
+		{
+			"id": "resolder",
+			"name": "Resoldar pata",
+			"description": "Suelda la pata levantada. Necesita la estación de soldadura.",
+			"cost": 8,
+			"time": 34,
+			"difficulty": 0.05,
+			"risk": 0.10,
+			"precision": 0.04,
+			"requires_upgrade": "soldering_station",
+			"minigame": "screws_connector",
+		},
+		{
+			"id": "replace",
+			"name": "Sustituir puerto",
+			"description": "Cambia el flex completo. Caro, pero estable.",
+			"cost": 18,
+			"time": 30,
+			"difficulty": -0.08,
+			"risk": 0.03,
+			"precision": -0.04,
+			"requires_upgrade": "",
+			"minigame": "screws_connector",
+		},
+	],
+	"oxidation":
+	[
+		{
+			"id": "surface",
+			"name": "Limpieza superficial",
+			"description": "Retira el verdín visible. Rápido; la corrosión puede seguir debajo.",
+			"cost": 0,
+			"time": 24,
+			"difficulty": 0.0,
+			"risk": 0.28,
+			"precision": 0.0,
+			"requires_upgrade": "",
+			"minigame": "cleaning",
+		},
+		{
+			"id": "deep",
+			"name": "Limpieza profunda",
+			"description":
+			"Desmonta el blindaje, limpia y seca. Más lento y caro; mucho más fiable.",
+			"cost": 12,
+			"time": 40,
+			"difficulty": 0.06,
+			"risk": 0.10,
+			"precision": 0.06,
+			"requires_upgrade": "",
+			"minigame": "cleaning",
+		},
+		{
+			"id": "board",
+			"name": "Sustituir placa",
+			"description": "Cambia la placa dañada. La opción definitiva si el cliente paga.",
+			"cost": 35,
+			"time": 44,
+			"difficulty": -0.06,
+			"risk": 0.02,
+			"precision": -0.05,
+			"requires_upgrade": "",
+			"minigame": "cleaning",
+		},
+	],
 }
 
 ## Frases de reseña por estrellas. La UI las usa para dar feedback tras entregar.
@@ -572,6 +823,64 @@ const CLIENTS := {
 		"initials": "B",
 		"color": "405a78",
 	},
+	"dramatico":
+	{
+		"id": "dramatico",
+		"name": "Ceferino",
+		"tag": "drama permanente",
+		"quote":
+		"Si no lo arreglas, me tiro al suelo aquí mismo. Y luego te denuncio por no quererme.",
+		"initials": "C",
+		"color": "c84b31",
+		"archetype": "dramatic",
+		"patience": 80,
+		"calm_cost": 10,
+		"tip_bonus": 4,
+		"barks":
+		[
+			"¡Esto es una tragedia!",
+			"Me estoy muriendo de espera.",
+			"Mi vida entera depende de ese móvil.",
+		],
+	},
+	"influencer":
+	{
+		"id": "influencer",
+		"name": "Vane",
+		"tag": "creadora de contenido",
+		"quote": "Esto va para el canal. Si sale mal, salimos los dos.",
+		"initials": "V",
+		"color": "b8860b",
+		"archetype": "influencer",
+		"patience": 90,
+		"calm_cost": 10,
+		"tip_bonus": 2,
+		"barks":
+		[
+			"Estoy grabando, ¿vale?",
+			"Esto es contenido premium.",
+			"Mis seguidores están esperando.",
+		],
+	},
+	"rival":
+	{
+		"id": "rival",
+		"name": "Gustavo",
+		"tag": "técnico del barrio",
+		"quote": "Yo ya lo había arreglado. Seguro que lo has tocado tú.",
+		"initials": "G",
+		"color": "405a78",
+		"archetype": "rival",
+		"patience": 80,
+		"calm_cost": 10,
+		"tip_bonus": 6,
+		"barks":
+		[
+			"En mi taller esto no pasaba.",
+			"Te falta oficio, chaval.",
+			"Yo cobro menos y lo hago mejor.",
+		],
+	},
 }
 
 const CASES := {
@@ -657,6 +966,41 @@ const CASES := {
 		"notes": "Bruno necesita recuperar las fotos de clase. Quiere garantías por escrito.",
 		"demanding": true,
 	},
+	"c_dramatico_screen":
+	{
+		"id": "c_dramatico_screen",
+		"client_id": "dramatico",
+		"fault_id": "screen",
+		"budget": 95,
+		"difficulty": 2,
+		"title": "La pantalla de mi vida",
+		"notes": "Ceferino tiene una boda a las 20:00 y necesita el móvil para enseñar las fotos.",
+		"demanding": true,
+		"patience": 70,
+	},
+	"c_influencer_port":
+	{
+		"id": "c_influencer_port",
+		"client_id": "influencer",
+		"fault_id": "port",
+		"budget": 90,
+		"difficulty": 2,
+		"title": "Carga para el directo",
+		"notes": "Vane emite en directo a las 21:00. Quiere grabar la reparación.",
+		"patience": 80,
+	},
+	"c_rival_battery":
+	{
+		"id": "c_rival_battery",
+		"client_id": "rival",
+		"fault_id": "battery",
+		"budget": 105,
+		"difficulty": 3,
+		"title": "La batería que ya estaba arreglada",
+		"notes": "Gustavo dice que él ya cambió la batería. El móvil sigue apagándose.",
+		"demanding": true,
+		"patience": 70,
+	},
 }
 
 const TOOLS := {
@@ -695,6 +1039,82 @@ const TOOLS := {
 		"cost": 65,
 		"effect": "clean",
 		"meta": true,
+	},
+}
+
+## Progresión de campaña. `fame` es el umbral acumulado; las mejoras se
+## desbloquean solas al alcanzarlo, sin tienda ni farmeo.
+const UNLOCKS := [
+	{
+		"id": "ultrasonic",
+		"kind": "tool",
+		"name": "Limpiador ultrasónico",
+		"description": "La limpieza es más rápida y perdona los roces.",
+		"fame": 0,
+		"requires_victory": true,
+	},
+	{
+		"id": "microscope",
+		"kind": "upgrade",
+		"name": "Microscopio",
+		"description": "Revela la causa secundaria antes de comprar la pieza.",
+		"fame": 30,
+		"requires_victory": false,
+	},
+	{
+		"id": "soldering_station",
+		"kind": "upgrade",
+		"name": "Estación de soldadura",
+		"description": "Desbloquea la ruta de resoldar y mejora el puerto.",
+		"fame": 70,
+		"requires_victory": false,
+	},
+	{
+		"id": "agenda",
+		"kind": "upgrade",
+		"name": "Agenda del taller",
+		"description": "Ves la cola del día siguiente y puedes rechazar un encargo por día.",
+		"fame": 110,
+		"requires_victory": false,
+	},
+]
+
+const CONTRACTS := {
+	1:
+	{
+		"id": "w1_delivery",
+		"title": "Semana de rodaje",
+		"text": "Completa 3 entregas sin reclamaciones.",
+		"type": "deliveries_no_claims",
+		"target": 3,
+		"fame": 6,
+	},
+	2:
+	{
+		"id": "w2_perfect",
+		"title": "Clientes difíciles",
+		"text": "Consigue 2 reparaciones perfectas en la semana.",
+		"type": "perfect",
+		"target": 2,
+		"fame": 8,
+	},
+	3:
+	{
+		"id": "w3_cash",
+		"title": "Caja de seguridad",
+		"text": "Termina la semana con al menos $160 en caja.",
+		"type": "cash",
+		"target": 160,
+		"fame": 10,
+	},
+	4:
+	{
+		"id": "w4_building",
+		"title": "El contrato del edificio",
+		"text": "Entrega 5 encargos y paga el alquiler.",
+		"type": "deliveries_victory",
+		"target": 5,
+		"fame": 14,
 	},
 }
 
@@ -754,6 +1174,146 @@ const EVENTS := {
 				"label": "Cerrar antes y esperar",
 				"effects": {"time_penalty": 60},
 				"result": "Pierdes una hora mañana, pero no gastas.",
+			},
+		],
+	},
+	"leak":
+	{
+		"id": "leak",
+		"title": "La gotera del 3º",
+		"text":
+		"Una gotera del piso de arriba cae sobre el banco. El edificio cruje como si respirara.",
+		"min_week": 1,
+		"options":
+		[
+			{
+				"label": "Poner un cubo",
+				"effects": {"time_penalty": 10, "flag": "building_arc"},
+				"result": "El cubo aguanta. Mañana abres diez minutos más tarde.",
+			},
+			{
+				"label": "Quejarte al vecino",
+				"effects": {"reputation": -2, "flag": "building_arc"},
+				"result": "El vecino te cierra la puerta en la cara. Reputación -2.",
+			},
+			{
+				"label": "Mover el banco",
+				"effects": {"cash": -25, "flag": "building_arc"},
+				"result": "Mueves el banco y pierdes una tarde. La gotera sigue ahí.",
+			},
+		],
+	},
+	"carmen":
+	{
+		"id": "carmen",
+		"title": "Doña Carmen",
+		"text":
+		"Doña Carmen trae un móvil que llama a un número que ya no existe. Dice que es su marido.",
+		"min_week": 1,
+		"options":
+		[
+			{
+				"label": "Repararlo sin preguntar",
+				"effects": {"cash": 60, "flag": "carmen_arc"},
+				"result": "Cobras $60. El móvil vuelve a sonar a las 03:00.",
+			},
+			{
+				"label": "Investigar la llamada",
+				"effects": {"time_penalty": 20, "fame": 4, "flag": "carmen_arc"},
+				"result": "Pierdes 20 minutos, pero encuentras una pista. Fama +4.",
+			},
+			{
+				"label": "Rechazar el encargo",
+				"effects": {"reputation": -1},
+				"result": "Doña Carmen se va sin decir nada. Reputación -1.",
+			},
+		],
+	},
+	"rival_shop":
+	{
+		"id": "rival_shop",
+		"title": "El rival abre enfrente",
+		"text":
+		(
+			"Gustavo ha alquilado el local de enfrente. Pone precios de derribo "
+			+ "y sonríe desde el escaparate."
+		),
+		"min_week": 2,
+		"options":
+		[
+			{
+				"label": "Igualar precios",
+				"effects": {"part_discount": 0.10, "next_day_extra_case": 1, "flag": "rival_arc"},
+				"result": "Ganas un cliente extra, pero el margen se estrecha.",
+			},
+			{
+				"label": "Campaña de barrio",
+				"effects": {"cash": -15, "reputation": 3, "flag": "rival_arc"},
+				"result": "El barrio te defiende. Reputación +3.",
+			},
+			{
+				"label": "Ignorarlo",
+				"effects": {"next_day_extra_case": -1, "flag": "rival_arc"},
+				"result": "Gustavo se queda con un encargo. Mañana hay menos cola.",
+			},
+		],
+	},
+	"ghost_ticket":
+	{
+		"id": "ghost_ticket",
+		"title": "El ticket sin cliente",
+		"text":
+		(
+			"Aparece un ticket en el mostrador. No hay nadie. "
+			+ "El número de contacto tiene demasiados dígitos."
+		),
+		"min_week": 1,
+		"options":
+		[
+			{
+				"label": "Repararlo",
+				"effects": {"cash": 50, "fame": 2, "flag": "ghost_arc"},
+				"result": "Al día siguiente hay $50 en la caja. Nadie sabe de dónde salen.",
+			},
+			{
+				"label": "Tirarlo a la basura",
+				"effects": {"flag": "ghost_arc"},
+				"result": "Por la mañana el ticket vuelve a estar sobre el mostrador.",
+			},
+			{
+				"label": "Llamar al número",
+				"effects": {"time_penalty": 30, "fame": 5, "flag": "ghost_arc"},
+				"result": "Una voz te dicta una dirección. Fama +5; mañana abres tarde.",
+			},
+		],
+	},
+	"building_contract":
+	{
+		"id": "building_contract",
+		"title": "El contrato del edificio",
+		"text":
+		(
+			"El administrador ofrece un contrato de mantenimiento para todo el edificio. "
+			+ "La letra pequeña tiene humedad."
+		),
+		"min_week": 3,
+		"options":
+		[
+			{
+				"label": "Firmar",
+				"effects": {"cash": 80, "rent_modifier": 30, "flag": "building_contract"},
+				"result": "Entra dinero, pero el alquiler sube $30.",
+			},
+			{
+				"label": "Negociar",
+				"effects":
+				{"cash": 10, "reputation": -1, "rent_modifier": 10, "flag": "building_contract"},
+				"result": "Rascas algo. Reputación -1 y alquiler +$10.",
+			},
+			{
+				"label": "Rechazar",
+				"effects": {"rent_modifier": 50, "flag": "building_contract"},
+				"result": "El administrador se venga. Alquiler +$50.",
 			},
 		],
 	},

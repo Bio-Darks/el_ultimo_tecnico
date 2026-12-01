@@ -80,6 +80,21 @@ func test_perfect_on_time_review_is_five_stars() -> void:
 	assert_int(int(review["payment"])).is_equal(case_model.budget)
 
 
+func test_patience_lost_removes_tip_and_penalizes_stars() -> void:
+	var state := _new_state()
+	state.start_case("a", 20, "normal", 4)
+	state.active_case["patience_lost"] = true
+	assert_int(Rewards.tip_for(state, _perfect_result(), false)).is_equal(0)
+	var stars := Rewards.stars_for(state, _perfect_result(), false)
+	assert_int(stars).is_less(5)
+
+
+func test_client_tip_bonus_is_added() -> void:
+	var state := _new_state()
+	state.start_case("a", 100, "rival", 6)
+	assert_int(Rewards.tip_for(state, _perfect_result(), false)).is_equal(GameData.PERFECT_TIP + 6)
+
+
 func test_review_reputation_and_quality_matter() -> void:
 	var state := _new_state()
 	var case_model := content.get_case("c_mara_screen")

@@ -7,9 +7,13 @@ extends Node3D
 ## `terminal_viewport` o `screen_material` si quiere mostrar la terminal.
 
 const SCREEN_SHADER := preload("res://scenes/3d/shaders/crt_terminal.gdshader")
+const SCREEN_SIZE := Vector2(0.385, 0.285)
+const VIEWPORT_SIZE := Vector2i(640, 480)
 
 var screen_material: ShaderMaterial
 var terminal_viewport: SubViewport
+var screen_mesh: MeshInstance3D
+var terminal_ui_host: Control
 
 var _glitch := 0.0
 var _flicker := 0.0
@@ -21,6 +25,9 @@ var _screen_light: OmniLight3D
 var _line_labels: Array[Label] = []
 var _rng := RandomNumberGenerator.new()
 var _pulse_timer := 0.0
+var _terminal_root: Control
+var _terminal_ui: Control
+var _last_uv := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -64,10 +71,121 @@ func set_terminal_lines(lines: Array[String]) -> void:
 			_line_labels[index].text = lines[index]
 
 
+func show_terminal_ui(ui: Control) -> void:
+	clear_terminal_ui()
+	if ui == null:
+		return
+	_terminal_ui = ui
+	terminal_ui_host.add_child(ui)
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.visible = true
+	terminal_ui_host.mouse_filter = Control.MOUSE_FILTER_STOP
+	_terminal_root.visible = false
+	if ui is Control:
+		(ui as Control).grab_focus()
+
+
+func clear_terminal_ui() -> void:
+	if _terminal_ui != null and is_instance_valid(_terminal_ui):
+		if _terminal_ui.get_parent() != null:
+			_terminal_ui.get_parent().remove_child(_terminal_ui)
+		_terminal_ui.queue_free()
+	_terminal_ui = null
+	if terminal_ui_host != null:
+		terminal_ui_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _terminal_root != null:
+		_terminal_root.visible = true
+
+
+func screen_uv_from_screen(screen_position: Vector2) -> Variant:
+	if screen_mesh == null:
+		return null
+	var active_camera := get_viewport().get_camera_3d()
+	if active_camera == null:
+		return null
+	var origin := active_camera.project_ray_origin(screen_position)
+	var direction := active_camera.project_ray_normal(screen_position)
+	var normal := screen_mesh.global_transform.basis.z.normalized()
+	var plane := Plane(normal, normal.dot(screen_mesh.global_position))
+	var hit: Variant = plane.intersects_ray(origin, direction)
+	if hit == null:
+		return null
+	var local := screen_mesh.to_local(hit as Vector3)
+	var half := SCREEN_SIZE * 0.5
+	if absf(local.x) > half.x + 0.01 or absf(local.y) > half.y + 0.01:
+		return null
+	var u := local.x / SCREEN_SIZE.x + 0.5
+	var v := 0.5 - local.y / SCREEN_SIZE.y
+	var result := Vector2(
+		clampf(u, 0.0, 1.0) * float(terminal_viewport.size.x),
+		clampf(v, 0.0, 1.0) * float(terminal_viewport.size.y)
+	)
+	_last_uv = result
+	return result
+
+
+func push_pointer(event: InputEvent) -> bool:
+	if terminal_viewport == null:
+		return false
+	if event is InputEventMouseButton:
+		var button := event as InputEventMouseButton
+		var mapped: Variant = screen_uv_from_screen(button.position)
+		if mapped == null:
+			return false
+		var copy := InputEventMouseButton.new()
+		copy.button_index = button.button_index
+		copy.pressed = button.pressed
+		copy.double_click = button.double_click
+		copy.factor = button.factor
+		copy.position = mapped
+		copy.global_position = mapped
+		copy.button_mask = button.button_mask
+		copy.ctrl_pressed = button.ctrl_pressed
+		copy.shift_pressed = button.shift_pressed
+		copy.alt_pressed = button.alt_pressed
+		copy.meta_pressed = button.meta_pressed
+		terminal_viewport.push_input(copy)
+		return true
+	if event is InputEventMouseMotion:
+		var motion := event as InputEventMouseMotion
+		var previous := _last_uv
+		var mapped: Variant = screen_uv_from_screen(motion.position)
+		if mapped == null:
+			return false
+		var copy := InputEventMouseMotion.new()
+		copy.position = mapped
+		copy.global_position = mapped
+		copy.relative = mapped - previous
+		copy.button_mask = motion.button_mask
+		copy.ctrl_pressed = motion.ctrl_pressed
+		copy.shift_pressed = motion.shift_pressed
+		copy.alt_pressed = motion.alt_pressed
+		copy.meta_pressed = motion.meta_pressed
+		terminal_viewport.push_input(copy)
+		return true
+	return false
+
+
+func push_pointer_release(button_index: MouseButton) -> void:
+	if terminal_viewport == null:
+		return
+	var copy := InputEventMouseButton.new()
+	copy.button_index = button_index
+	copy.pressed = false
+	copy.position = _last_uv
+	copy.global_position = _last_uv
+	terminal_viewport.push_input(copy)
+
+
+func push_key(event: InputEventKey) -> void:
+	if terminal_viewport != null:
+		terminal_viewport.push_input(event)
+
+
 func _build_terminal() -> void:
 	terminal_viewport = SubViewport.new()
 	terminal_viewport.name = "TerminalViewport"
-	terminal_viewport.size = Vector2i(320, 240)
+	terminal_viewport.size = VIEWPORT_SIZE
 	terminal_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	terminal_viewport.disable_3d = true
 	terminal_viewport.transparent_bg = false
@@ -82,11 +200,12 @@ func _build_terminal() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_bottom", 10)
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_bottom", 12)
 	terminal_viewport.add_child(margin)
+	_terminal_root = margin
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
@@ -104,22 +223,28 @@ func _build_terminal() -> void:
 		"--------------------",
 	]
 	for index in texts.size():
-		var line := _make_label(texts[index], 17, green if index < 2 else dim)
+		var line := _make_label(texts[index], 23, green if index < 2 else dim)
 		column.add_child(line)
 		_line_labels.append(line)
 
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 0)
 	column.add_child(footer)
-	_cursor = _make_label("> ", 17, green)
+	_cursor = _make_label("> ", 23, green)
 	footer.add_child(_cursor)
-	_status = _make_label("_", 17, green)
+	_status = _make_label("_", 23, green)
 	footer.add_child(_status)
-	_clock = _make_label("", 12, dim)
+	_clock = _make_label("", 15, dim)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(_clock)
 	_update_terminal_text()
+
+	terminal_ui_host = Control.new()
+	terminal_ui_host.name = "TerminalUiHost"
+	terminal_ui_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	terminal_ui_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	terminal_viewport.add_child(terminal_ui_host)
 
 
 func _make_label(text: String, font_size: int, color: Color) -> Label:
@@ -164,12 +289,10 @@ func _build_monitor() -> void:
 
 	screen_material = ShaderMaterial.new()
 	screen_material.shader = SCREEN_SHADER
-	screen_material.set_shader_parameter("scanline_strength", 0.34)
+	screen_material.set_shader_parameter("scanline_strength", 0.24)
 	screen_material.set_shader_parameter("phosphor_tint", Color(0.70, 1.0, 0.76))
-	var screen := PropKit.quad(
-		self, Vector2(0.385, 0.285), Vector3(0, 0.012, 0.239), screen_material
-	)
-	screen.name = "Screen"
+	screen_mesh = PropKit.quad(self, SCREEN_SIZE, Vector3(0, 0.012, 0.239), screen_material)
+	screen_mesh.name = "Screen"
 	PropKit.sheen_quad(self, Vector2(0.372, 0.272), Vector3(0, 0.013, 0.241), Vector3.ZERO, 0.45)
 
 	for index in 2:

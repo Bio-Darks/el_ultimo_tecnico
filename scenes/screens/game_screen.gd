@@ -225,7 +225,15 @@ func refresh() -> void:
 	var state := GameSession.state
 	if state == null:
 		return
-	_day_label.text = "DÍA %d/%d" % [state.day, GameData.MAX_DAYS]
+	_day_label.text = (
+		"SEM %d/%d · DÍA %d/%d"
+		% [
+			state.week,
+			GameData.CAMPAIGN_WEEKS,
+			state.day,
+			GameData.MAX_DAYS,
+		]
+	)
 	_time_label.text = state.formatted_time()
 	_time_label.add_theme_color_override(
 		"font_color",
@@ -252,7 +260,7 @@ func refresh() -> void:
 	_tips_label.add_theme_color_override(
 		"font_color", UiTheme.GOLD if state.tips_earned > 0 else UiTheme.INK_SOFT
 	)
-	_rent_label.text = "ALQUILER $%d" % GameData.RENT
+	_rent_label.text = "ALQUILER $%d" % state.current_rent()
 	_close_button.disabled = state.day_closed or state.run_over
 	_sound_button.text = "SILENCIO" if Sfx.muted else "SONIDO"
 	_build_left()
@@ -356,6 +364,12 @@ func _queue_card(case_model: CaseModel) -> Control:
 	var accept := UiTheme.primary_button("ACEPTAR ENCARGO", 40)
 	accept.pressed.connect(func() -> void: GameSession.select_case(case_model.id))
 	box.add_child(accept)
+	if GameSession.state.upgrades.has("agenda") and GameSession.state.rejections_left > 0:
+		var reject := UiTheme.danger_button(
+			"RECHAZAR · AGENDA (%d)" % GameSession.state.rejections_left, 32
+		)
+		reject.pressed.connect(func() -> void: GameSession.reject_case(case_model.id))
+		box.add_child(reject)
 	return card
 
 
@@ -386,6 +400,44 @@ func _ticket_panel(case_model: CaseModel, client: ClientModel, fault: FaultModel
 		box.add_child(UiTheme.label("• %s" % symptom, 12, UiTheme.INK_SOFT))
 	box.add_child(UiTheme.label("«%s»" % client.quote, 12, UiTheme.BROWN))
 	box.add_child(UiTheme.label(case_model.notes, 11, UiTheme.BROWN))
+	var state := GameSession.state
+	var patience := int(state.active_case.get("patience", 0))
+	var patience_max := maxi(1, int(state.active_case.get("patience_max", 100)))
+	var patience_color := UiTheme.GREEN
+	if Patience.is_warning(patience, patience_max):
+		patience_color = UiTheme.RED
+	elif patience <= patience_max / 2:
+		patience_color = UiTheme.GOLD
+	var patience_row := HBoxContainer.new()
+	patience_row.add_theme_constant_override("separation", 6)
+	var patience_label := UiTheme.single_label(
+		"PACIENCIA: %s" % Patience.mood(patience, patience_max), 10, patience_color
+	)
+	patience_label.custom_minimum_size.x = 124
+	patience_row.add_child(patience_label)
+	var patience_bar := UiTheme.progress_bar(patience, patience_max, patience_color)
+	patience_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	patience_bar.custom_minimum_size = Vector2(0, 7)
+	patience_row.add_child(patience_bar)
+	box.add_child(patience_row)
+	if bool(state.active_case.get("patience_lost", false)):
+		box.add_child(UiTheme.label("SE HA CANSADO · SIN PROPINA", 10, UiTheme.RED))
+	if client.archetype != "normal":
+		box.add_child(
+			UiTheme.label("ARQUETIPO: %s" % client.archetype.to_upper(), 10, UiTheme.BROWN)
+		)
+	var complication_known := bool(state.active_case.get("complication_known", false))
+	var complication_id := str(state.active_case.get("complication_id", ""))
+	if complication_known and complication_id != "":
+		box.add_child(
+			UiTheme.label(
+				"CAUSA SECUNDARIA: %s" % str(state.active_case.get("complication_name", "")),
+				10,
+				UiTheme.GOLD
+			)
+		)
+	elif fault.complication_hint != "" and not complication_known:
+		box.add_child(UiTheme.label("PISTA: %s" % fault.complication_hint, 10, UiTheme.INK_SOFT))
 	if case_model.demanding:
 		box.add_child(
 			UiTheme.label(
@@ -511,20 +563,28 @@ func _build_right() -> void:
 		_actions_box.add_child(UiTheme.label("Sin encargo activo.", 16, UiTheme.INK))
 		_actions_box.add_child(
 			UiTheme.muted(
-				"1. Acepta un encargo. 2. Diagnostica. 3. Compra la pieza. 4. Repara y cobra."
+				"1. Acepta un encargo. 2. Diagnostica. 3. Elige ruta y pieza. 4. Repara y cobra."
 			)
 		)
 		return
 
 	var case_model := GameSession.active_case_model()
 	var fault := GameSession.active_fault()
+	var client := GameSession.active_client()
 	if case_model == null or fault == null:
 		return
 
 	var diagnosis_correct := bool(state.active_case.get("diagnosis_correct", false))
 	var part_quality := str(state.active_case.get("part_quality", ""))
+	var route_id := str(state.active_case.get("route_id", ""))
 	var repair_done := bool(state.active_case.get("repair_done", false))
 	var repair_failed := bool(state.active_case.get("repair_failed", false))
+
+	_build_client_actions(client)
+	if bool(state.active_case.get("patience_lost", false)):
+		_actions_box.add_child(
+			_status_panel("EL CLIENTE HA PERDIDO LA PACIENCIA · SIN PROPINA", UiTheme.RED)
+		)
 
 	if not diagnosis_correct:
 		_section_header("1 · LECTURAS")
@@ -580,6 +640,50 @@ func _build_right() -> void:
 		_status_panel("✓ DIAGNÓSTICO: %s" % fault.name.to_upper(), UiTheme.GREEN)
 	)
 
+	var inspected := bool(state.active_case.get("complication_inspected", false))
+	var known := bool(state.active_case.get("complication_known", false))
+	var complication_id := str(state.active_case.get("complication_id", ""))
+	if not known and not inspected and not state.upgrades.has("microscope"):
+		_actions_box.add_child(UiTheme.label("CAUSA SECUNDARIA SIN REVELAR", 11, UiTheme.GOLD))
+		var inspect := UiTheme.button("INSPECCIONAR · %d min" % GameData.INSPECT_COST, 38)
+		inspect.pressed.connect(func() -> void: GameSession.inspect_repair())
+		_actions_box.add_child(inspect)
+	elif complication_id != "":
+		_actions_box.add_child(_complication_card())
+	else:
+		_actions_box.add_child(UiTheme.muted("Sin causa secundaria: la avería es la que ves."))
+
+	if route_id == "":
+		_section_header("3 · RUTA DE REPARACIÓN")
+		_actions_box.add_child(UiTheme.muted("Cada ruta cambia coste, tiempo, riesgo y precisión."))
+		for route in GameSession.content.get_routes(fault.id):
+			_actions_box.add_child(_route_card(route))
+		var abandon_route := UiTheme.danger_button("ABANDONAR ENCARGO", 38)
+		abandon_route.pressed.connect(_abandon_dialog.popup_centered)
+		_actions_box.add_child(abandon_route)
+		return
+
+	(
+		_actions_box
+		. add_child(
+			(
+				UiTheme
+				. label(
+					(
+						"RUTA: %s · $%d · %d min"
+						% [
+							str(state.active_case.get("route_name", "")),
+							int(state.active_case.get("route_cost_paid", 0)),
+							int(state.active_case.get("route_time", 0)),
+						]
+					),
+					12,
+					UiTheme.BROWN
+				)
+			)
+		)
+	)
+
 	if part_quality == "":
 		if repair_failed:
 			_actions_box.add_child(
@@ -587,13 +691,13 @@ func _build_right() -> void:
 					"La pieza se ha perdido. Compra otra e inténtalo de nuevo.", 13, UiTheme.RED
 				)
 			)
-		_section_header("3 · PIEZA")
+		_section_header("4 · PIEZA")
 		_actions_box.add_child(UiTheme.muted("Precio · fiabilidad · margen"))
 		for part in GameSession.content.get_part_options(fault.part_id):
 			var cost := Economy.part_cost(part, state)
 			var profit := Economy.case_profit(case_model, part, state)
 			var reliability := int(round(part.reliability * 100.0))
-			var text := "%s · $%d · %d%% · +$%d" % [part.name, cost, reliability, profit]
+			var text := "%s · $%d · %d%% · margen $%d" % [part.name, cost, reliability, profit]
 			var button := UiTheme.button(text, 42)
 			button.disabled = state.cash < cost
 			button.pressed.connect(func() -> void: GameSession.select_part(part.quality))
@@ -625,7 +729,7 @@ func _build_right() -> void:
 	elif repair_failed:
 		_actions_box.add_child(_status_panel("✗ REPARACIÓN FALLIDA", UiTheme.RED))
 	else:
-		_section_header("4 · REPARACIÓN")
+		_section_header("5 · REPARACIÓN")
 		var start := UiTheme.primary_button("EMPEZAR REPARACIÓN", 52)
 		start.pressed.connect(func() -> void: GameSession.start_repair())
 		_actions_box.add_child(start)
@@ -637,6 +741,168 @@ func _build_right() -> void:
 		_actions_box.add_child(abandon)
 
 
+func _build_client_actions(client: ClientModel) -> void:
+	var state := GameSession.state
+	if client == null:
+		return
+	var calm_used := bool(state.active_case.get("calm_used", false))
+	var patience := int(state.active_case.get("patience", 0))
+	if not calm_used and patience > 0:
+		var calm_text := "CALMAR · $%d · %d MIN" % [GameData.CALM_CASH, GameData.CALM_COST]
+		var calm := UiTheme.button(calm_text, 36)
+		calm.disabled = not state.can_afford(GameData.CALM_CASH)
+		calm.pressed.connect(func() -> void: GameSession.calm_client())
+		_actions_box.add_child(calm)
+	if client.archetype == "influencer":
+		var decided := bool(state.active_case.get("recording_decided", false))
+		if not decided:
+			var recording := UiTheme.label("VANE QUIERE GRABAR", 11, UiTheme.GOLD)
+			_actions_box.add_child(recording)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 6)
+			var allow := UiTheme.button("PERMITIR · REP +1", 34)
+			allow.pressed.connect(func() -> void: GameSession.set_recording(true))
+			row.add_child(allow)
+			var deny := UiTheme.button("PROHIBIR · PACIENCIA -", 34)
+			deny.pressed.connect(func() -> void: GameSession.set_recording(false))
+			row.add_child(deny)
+			_actions_box.add_child(row)
+		else:
+			var allowed := bool(state.active_case.get("recording", false))
+			_actions_box.add_child(
+				UiTheme.label(
+					"CÁMARA: %s" % ("PERMITIDA" if allowed else "PROHIBIDA"),
+					11,
+					UiTheme.GOLD if allowed else UiTheme.BROWN
+				)
+			)
+	if client.archetype == "rival" and bool(state.active_case.get("complication_known", false)):
+		if (
+			str(state.active_case.get("complication_id", "")) != ""
+			and str(state.active_case.get("rival_choice", "")) == ""
+		):
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 6)
+			var denounce := UiTheme.button("DENUNCIAR SABOTAJE · REP +3", 34)
+			denounce.pressed.connect(func() -> void: GameSession.resolve_rival("denounce"))
+			row.add_child(denounce)
+			var silence := UiTheme.danger_button("COBRAR $15 Y CALLAR", 34)
+			silence.pressed.connect(func() -> void: GameSession.resolve_rival("silence"))
+			row.add_child(silence)
+			_actions_box.add_child(row)
+
+
+func _route_card(route: RepairRouteModel) -> Control:
+	var state := GameSession.state
+	var available := RepairPlan.route_is_available(route, state)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(
+		"panel", UiTheme.panel_style(Color(0.01, 0.03, 0.015, 0.72), UiTheme.LINE, 1, 3, 6)
+	)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	card.add_child(box)
+	box.add_child(UiTheme.single_label(route.name.to_upper(), 12, UiTheme.INK))
+	box.add_child(UiTheme.label(route.description, 10, UiTheme.BROWN))
+	(
+		box
+		. add_child(
+			(
+				UiTheme
+				. label(
+					(
+						"$%d · %d min · riesgo %d%% · precisión %+d"
+						% [
+							route.cost,
+							route.time,
+							int(round(route.risk * 100.0)),
+							int(round(route.precision * 100.0)),
+						]
+					),
+					10,
+					UiTheme.INK_SOFT
+				)
+			)
+		)
+	)
+	if not available:
+		box.add_child(
+			UiTheme.label(
+				"BLOQUEADA · necesitas %s" % _upgrade_name(route.requires_upgrade), 10, UiTheme.RED
+			)
+		)
+	var button := UiTheme.button("ELEGIR · %s" % route.name, 32)
+	button.disabled = not available or state.cash < route.cost
+	button.pressed.connect(func() -> void: GameSession.select_route(route.id))
+	box.add_child(button)
+	return card
+
+
+func _complication_card() -> Control:
+	var state := GameSession.state
+	var known := bool(state.active_case.get("complication_known", false))
+	if not known:
+		return UiTheme.label(
+			"CAUSA SECUNDARIA OCULTA · inspecciona antes de arriesgar.", 11, UiTheme.GOLD
+		)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(
+		"panel", UiTheme.panel_style(Color(0.04, 0.055, 0.03, 0.82), UiTheme.GOLD, 1, 3, 6)
+	)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	card.add_child(box)
+	box.add_child(
+		UiTheme.single_label(
+			"CAUSA SECUNDARIA: %s" % str(state.active_case.get("complication_name", "")).to_upper(),
+			11,
+			UiTheme.GOLD
+		)
+	)
+	box.add_child(
+		UiTheme.label(str(state.active_case.get("complication_text", "")), 10, UiTheme.INK)
+	)
+	(
+		box
+		. add_child(
+			(
+				UiTheme
+				. label(
+					(
+						"+%d min · dificultad +%d%% · riesgo +%d%%"
+						% [
+							int(state.active_case.get("complication_extra_time", 0)),
+							int(
+								round(
+									(
+										float(state.active_case.get("complication_difficulty", 0.0))
+										* 100.0
+									)
+								)
+							),
+							int(
+								round(
+									float(state.active_case.get("complication_risk", 0.0)) * 100.0
+								)
+							),
+						]
+					),
+					10,
+					UiTheme.INK_SOFT
+				)
+			)
+		)
+	)
+	return card
+
+
+func _upgrade_name(upgrade_id: String) -> String:
+	for unlock in GameData.UNLOCKS:
+		if str(unlock.get("id", "")) == upgrade_id:
+			return str(unlock.get("name", upgrade_id))
+	return upgrade_id
+
+
 func _hypothesis_card(candidate: FaultModel) -> Control:
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override(
@@ -646,10 +912,6 @@ func _hypothesis_card(candidate: FaultModel) -> Control:
 	box.add_theme_constant_override("separation", 2)
 	card.add_child(box)
 	box.add_child(UiTheme.single_label(candidate.name.to_upper(), 13, UiTheme.INK))
-	if not candidate.expected_evidence.is_empty():
-		box.add_child(
-			UiTheme.label("Buscaría: %s" % candidate.expected_evidence[0], 10, UiTheme.BROWN)
-		)
 	var button := UiTheme.button("%s · CONFIRMAR" % candidate.name.to_upper(), 34)
 	button.pressed.connect(func() -> void: GameSession.make_diagnosis(candidate.id))
 	box.add_child(button)

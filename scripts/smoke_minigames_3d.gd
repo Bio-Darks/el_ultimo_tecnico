@@ -1,0 +1,61 @@
+extends SceneTree
+
+## Herramienta de desarrollo: arranca los tres minijuegos 3D con precisión
+## extra (ruta + causa secundaria) y comprueba que publican estado.
+## Uso: godot --headless --path . -s scripts/smoke_minigames_3d.gd
+
+const MODIFIERS := {
+	"precision": 0.18,
+	"route_name": "Ruta de prueba",
+	"complication_name": "Causa de prueba",
+}
+
+
+func _initialize() -> void:
+	var packed := load("res://scenes/3d/prototype.tscn") as PackedScene
+	var scene: Node = packed.instantiate()
+	root.add_child(scene)
+	await _wait_frames(4)
+	var bench := _find_bench(scene)
+	if bench == null:
+		_fail("No se encontró BenchWorld.")
+		return
+	var results := {}
+	for minigame_id in ["heat_pry", "screws_connector", "cleaning"]:
+		var game: Node3D = bench.start_minigame(minigame_id, 0.72, 0.2, MODIFIERS)
+		await _wait_frames(6)
+		if game == null or not game.has_method("get_status"):
+			_fail("El minijuego %s no arrancó." % minigame_id)
+			return
+		var status: Dictionary = game.get_status()
+		if not status.has("timer") or not status.has("progress"):
+			_fail("El minijuego %s no publica estado." % minigame_id)
+			return
+		results[minigame_id] = status
+		bench.stop_minigame()
+		await _wait_frames(3)
+	print("MINIGAMES_3D_OK=%s" % JSON.stringify(results))
+	root.remove_child(scene)
+	scene.queue_free()
+	await _wait_frames(2)
+	quit()
+
+
+func _find_bench(node: Node) -> BenchWorld:
+	if node is BenchWorld:
+		return node as BenchWorld
+	for child in node.get_children():
+		var found := _find_bench(child)
+		if found != null:
+			return found
+	return null
+
+
+func _wait_frames(count: int) -> void:
+	for _i in count:
+		await process_frame
+
+
+func _fail(message: String) -> void:
+	push_error(message)
+	quit(1)

@@ -42,7 +42,10 @@ var _iris_normal_material: Material
 var _iris_horror_material: Material
 var _pupil_normal_material: Material
 var _pupil_horror_material: Material
+var _glint_material: Material
 var _lid_material: Material
+var _lid_normal_tint: Color
+var _lid_horror_tint: Color
 var _tension := 0.0
 var _horror := 0.0
 var _horror_time := 0.0
@@ -78,13 +81,16 @@ func build(profile: Dictionary) -> void:
 	_eye_white_material = _eye_material(Color(0.72, 0.68, 0.60), 0.10)
 	_eye_horror_material = _eye_material(Color(0.012, 0.008, 0.008), 0.55)
 	var iris_color := Color(str(look.get("eye_color", "30241b")))
-	_iris_normal_material = _eye_material(iris_color.lightened(0.06), 0.05)
+	_iris_normal_material = _eye_material(iris_color.lightened(0.18), 0.05)
 	_iris_horror_material = _eye_material(Color(0.62, 0.06, 0.04), 0.85)
 	_pupil_normal_material = _eye_material(Color(0.006, 0.005, 0.004), 0.0)
 	_pupil_horror_material = _eye_material(Color(0.92, 0.90, 0.78), 1.8)
+	_lid_normal_tint = _skin_normal_tint.darkened(0.10)
+	_lid_horror_tint = _skin_horror_tint.darkened(0.05)
 	_lid_material = ProcTextures.make_material(
-		"skin", int(look.get("seed", 1)) + 5, _skin_normal_tint
+		"skin", int(look.get("seed", 1)) + 5, _lid_normal_tint
 	)
+	_glint_material = _eye_material(Color(1.0, 1.0, 0.96), 0.5)
 	_build_head()
 	_build_face_plane()
 	_build_ears()
@@ -639,9 +645,12 @@ func _set_horror_visual(active: bool) -> void:
 	if _face_quad == null:
 		return
 	var skin_tint := _skin_horror_tint if active else _skin_normal_tint
-	for material in [_skin_material, _nose_material, _lid_material]:
+	for material in [_skin_material, _nose_material]:
 		if material is ShaderMaterial:
 			(material as ShaderMaterial).set_shader_parameter("albedo_color", skin_tint)
+	if _lid_material is ShaderMaterial:
+		var lid_tint := _lid_horror_tint if active else _lid_normal_tint
+		(_lid_material as ShaderMaterial).set_shader_parameter("albedo_color", lid_tint)
 	_face_quad.material_override = _face_horror_material if active else _face_normal_material
 	_upper_lip.visible = not active
 	_lower_lip.visible = not active

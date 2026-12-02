@@ -424,5 +424,5 @@ func _pants_color() -> Color:
 
 func _skin_bright() -> Color:
 	return Color(
-		minf(1.0, _skin.r * 1.05), minf(1.0, _skin.g * 1.05), minf(1.0, _skin.b * 1.05), 1.0
+		minf(1.0, _skin.r * 0.92), minf(1.0, _skin.g * 0.92), minf(1.0, _skin.b * 0.92), 1.0
 	)

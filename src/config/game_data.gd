@@ -113,6 +113,27 @@ const DEVICE := {
 			"kind": "port",
 			"layer": 2
 		},
+		{
+			"id": "speaker",
+			"label": "Altavoz",
+			"rect": [270, 470, 110, 45],
+			"kind": "speaker",
+			"layer": 2
+		},
+		{
+			"id": "camera",
+			"label": "Cámara",
+			"rect": [230, 110, 85, 75],
+			"kind": "camera",
+			"layer": 2
+		},
+		{
+			"id": "button",
+			"label": "Botón de encendido",
+			"rect": [430, 275, 24, 70],
+			"kind": "button",
+			"layer": 2
+		},
 	],
 	"screws": [[215, 115], [445, 115], [215, 585], [445, 585]],
 	"connectors":
@@ -444,6 +465,296 @@ const FAULTS := {
 		],
 		"difficulty": 3,
 	},
+	"speaker":
+	{
+		"id": "speaker",
+		"name": "Altavoz",
+		"short": "Rejilla y contactos",
+		"symptoms":
+		[
+			"No suena o suena muy bajo",
+			"Crujidos al subir el volumen",
+			"El audio se corta al moverlo",
+			"La rejilla está obstruida",
+		],
+		"symptom_tags": ["sin_audio", "crujido", "se_apaga", "calor"],
+		"expected_evidence":
+		[
+			"Rejilla con pelusa compactada",
+			"Impedancia inestable al presionar",
+			"La limpieza devuelve el audio",
+		],
+		"test_data":
+		{
+			"visual":
+			{
+				"summary": "Rejilla con pelusa compactada; membrana sin desgarro visible.",
+				"readings":
+				[
+					{"label": "Rejilla", "value": "pelusa compactada en el 60%"},
+					{"label": "Membrana", "value": "sin desgarro visible"},
+					{"label": "Contactos", "value": "ligeramente oscurecidos"},
+					{"label": "Tornillos", "value": "sin marcas de apertura"},
+				],
+			},
+			"multimeter":
+			{
+				"summary": "La impedancia del módulo baila al presionar la rejilla.",
+				"readings":
+				[
+					{"label": "Impedancia", "value": "7,8 Ω / 13 Ω al presionar"},
+					{"label": "Continuidad flex", "value": "0,4 Ω estable"},
+					{"label": "Consumo en reposo", "value": "0,09 A"},
+					{"label": "Tensión en reposo", "value": "4,08 V"},
+					{"label": "Audio a 70%", "value": "cortes intermitentes"},
+				],
+			},
+			"swap":
+			{
+				"summary": "El módulo de banco devuelve audio limpio.",
+				"readings":
+				[
+					{"label": "Módulo de banco", "value": "audio limpio; 8,0 Ω"},
+					{"label": "Módulo original", "value": "crujido y corte al 70%"},
+				],
+			},
+		},
+		"part_id": "speaker",
+		"minigame": "cleaning",
+		"target": "speaker",
+		"hint": "La rejilla está sucia; el flex del altavoz no muestra daño.",
+		"complication_hint": "La rejilla vibra al subir el volumen: el módulo podría estar suelto.",
+		"complications":
+		[
+			{
+				"id": "speaker_coil",
+				"name": "Bobina suelta",
+				"hint": "El módulo se mueve dentro de su alojamiento.",
+				"text": "La bobina del altavoz está suelta; hay que asentarla antes de limpiar.",
+				"extra_time": 10,
+				"difficulty": 0.12,
+				"risk": 0.10,
+			},
+		],
+		"difficulty": 2,
+	},
+	"camera":
+	{
+		"id": "camera",
+		"name": "Cámara",
+		"short": "Módulo de imagen",
+		"symptoms":
+		[
+			"Las fotos salen borrosas",
+			"La cámara no enfoca",
+			"A veces la imagen se queda negra",
+			"El módulo tiene polvo o un arañazo",
+		],
+		"symptom_tags": ["imagen", "fallos_raros", "se_apaga", "calor"],
+		"expected_evidence":
+		[
+			"Lente con polvo o microarañazo",
+			"Consumo alto al abrir la cámara",
+			"El módulo de banco enfoca",
+		],
+		"test_data":
+		{
+			"visual":
+			{
+				"summary": "Lente con polvo y un microarañazo; módulo asentado.",
+				"readings":
+				[
+					{"label": "Lente", "value": "polvo y microarañazo"},
+					{"label": "Módulo", "value": "asentado, sin holgura"},
+					{"label": "Flex", "value": "sin pliegues visibles"},
+					{"label": "Tornillos", "value": "sin marcas"},
+				],
+			},
+			"multimeter":
+			{
+				"summary": "El módulo consume de más y no estabiliza el enfoque.",
+				"readings":
+				[
+					{"label": "Consumo del módulo", "value": "0,18 A"},
+					{"label": "Continuidad flex", "value": "0,3 Ω"},
+					{"label": "Tensión en reposo", "value": "4,05 V"},
+					{"label": "Enfoque", "value": "no estabiliza"},
+					{"label": "Temperatura del módulo", "value": "31 °C"},
+				],
+			},
+			"swap":
+			{
+				"summary": "El módulo de banco enfoca de forma estable.",
+				"readings":
+				[
+					{"label": "Módulo de banco", "value": "enfoque estable; 0,08 A"},
+					{"label": "Módulo original", "value": "imagen borrosa y negra a ratos"},
+				],
+			},
+		},
+		"part_id": "camera",
+		"minigame": "screws_connector",
+		"target": "camera",
+		"hint": "La lente está sucia; el módulo parece asentado.",
+		"complication_hint": "El flex de cámara cruje al abrir la tapa: podría estar doblado.",
+		"complications":
+		[
+			{
+				"id": "camera_flex",
+				"name": "Flex de cámara doblado",
+				"hint": "El flex no queda plano al levantar el módulo.",
+				"text": "El flex de cámara tiene un doblez; hay que enderezarlo o sustituirlo.",
+				"extra_time": 10,
+				"difficulty": 0.13,
+				"risk": 0.10,
+			},
+		],
+		"difficulty": 2,
+	},
+	"button":
+	{
+		"id": "button",
+		"name": "Botón de encendido",
+		"short": "Flex y contacto",
+		"symptoms":
+		[
+			"El botón se queda hundido",
+			"Hay que pulsar muy fuerte",
+			"El móvil se enciende solo",
+			"El botón no hace clic",
+		],
+		"symptom_tags": ["boton", "se_apaga", "fallos_raros"],
+		"expected_evidence":
+		[
+			"Recorrido del botón duro, sin clic",
+			"Continuidad intermitente al pulsar",
+			"El flex de banco devuelve el clic",
+		],
+		"test_data":
+		{
+			"visual":
+			{
+				"summary": "Botón con recorrido duro; flex con marca de doblez.",
+				"readings":
+				[
+					{"label": "Botón", "value": "recorrido duro, sin clic"},
+					{"label": "Flex", "value": "marca de doblez junto al contacto"},
+					{"label": "Contactos", "value": "oscurecidos"},
+					{"label": "Carcasa", "value": "sin holgura"},
+				],
+			},
+			"multimeter":
+			{
+				"summary": "La continuidad del botón se abre al pulsar.",
+				"readings":
+				[
+					{"label": "Continuidad botón", "value": "12 Ω / abierto al pulsar"},
+					{"label": "Tensión en reposo", "value": "4,07 V"},
+					{"label": "Consumo en reposo", "value": "0,06 A"},
+					{"label": "Pulsos", "value": "intermitentes"},
+				],
+			},
+			"swap":
+			{
+				"summary": "El flex de banco recupera el clic y el arranque.",
+				"readings":
+				[
+					{"label": "Flex de banco", "value": "clic correcto; arranque estable"},
+					{"label": "Flex original", "value": "no responde al pulsar"},
+				],
+			},
+		},
+		"part_id": "button",
+		"minigame": "screws_connector",
+		"target": "button",
+		"hint": "El botón está duro; el flex tiene una marca de doblez.",
+		"complication_hint": "El botón no vuelve solo: el muelle puede estar vencido.",
+		"complications":
+		[
+			{
+				"id": "button_flex",
+				"name": "Flex doblado",
+				"hint": "El flex no recupera su posición al soltar.",
+				"text": "El flex del botón está doblado; hay que asentarlo con cuidado.",
+				"extra_time": 8,
+				"difficulty": 0.12,
+				"risk": 0.10,
+			},
+		],
+		"difficulty": 1,
+	},
+	"solder":
+	{
+		"id": "solder",
+		"name": "Soldadura fría",
+		"short": "Pad y componente",
+		"symptoms":
+		[
+			"Fallos intermitentes al moverlo",
+			"Se apaga sin patrón",
+			"El componente se levanta al flexionar",
+			"La soldadura se ve opaca",
+		],
+		"symptom_tags": ["fallos_raros", "se_apaga", "calor"],
+		"expected_evidence":
+		[
+			"Pad con soldadura opaca y grieta",
+			"Continuidad inestable al flexionar",
+			"La placa de banco es estable",
+		],
+		"test_data":
+		{
+			"visual":
+			{
+				"summary": "Pad con soldadura opaca y una grieta fina junto al componente.",
+				"readings":
+				[
+					{"label": "Pad", "value": "soldadura opaca con grieta fina"},
+					{"label": "Componente", "value": "ligeramente levantado"},
+					{"label": "Blindaje", "value": "sin residuo"},
+					{"label": "Tornillos", "value": "sin marcas"},
+				],
+			},
+			"multimeter":
+			{
+				"summary": "La continuidad del pad se abre al flexionar la placa.",
+				"readings":
+				[
+					{"label": "Continuidad del pad", "value": "0,2 Ω / 8 Ω al flexionar"},
+					{"label": "Tensión en reposo", "value": "4,03 V"},
+					{"label": "Consumo en reposo", "value": "0,12 A"},
+					{"label": "Reinicios", "value": "3 en 5 minutos"},
+				],
+			},
+			"swap":
+			{
+				"summary": "La placa de banco es estable; la original falla al flexionar.",
+				"readings":
+				[
+					{"label": "Placa de banco", "value": "estable; 0,08 A"},
+					{"label": "Placa original", "value": "falla al flexionar"},
+				],
+			},
+		},
+		"part_id": "solder",
+		"minigame": "solder_joint",
+		"target": "board",
+		"hint": "La soldadura está opaca; el componente se levanta al flexionar.",
+		"complication_hint": "El pad cruje al presionar: puede haber una grieta bajo el estaño.",
+		"complications":
+		[
+			{
+				"id": "solder_crack",
+				"name": "Grieta en el pad",
+				"hint": "El pad se mueve al presionar con la punta.",
+				"text": "Hay una grieta bajo el estaño; resoldar no basta sin limpiar el pad.",
+				"extra_time": 12,
+				"difficulty": 0.15,
+				"risk": 0.12,
+			},
+		],
+		"difficulty": 3,
+	},
 }
 
 ## Rutas de reparación: cada avería ofrece varias soluciones con coste,
@@ -609,6 +920,165 @@ const REPAIR_ROUTES := {
 			"minigame": "cleaning",
 		},
 	],
+	"speaker":
+	[
+		{
+			"id": "clean",
+			"name": "Limpiar rejilla",
+			"description": "Retira pelusa y verdín del altavoz. Barato; puede volver el crujido.",
+			"cost": 0,
+			"time": 20,
+			"difficulty": 0.04,
+			"risk": 0.18,
+			"precision": 0.0,
+			"requires_upgrade": "",
+			"minigame": "cleaning",
+		},
+		{
+			"id": "contacts",
+			"name": "Limpiar contactos",
+			"description":
+			"Desmonta la rejilla y limpia los contactos del flex. Más lento y seguro.",
+			"cost": 6,
+			"time": 30,
+			"difficulty": 0.06,
+			"risk": 0.10,
+			"precision": 0.06,
+			"requires_upgrade": "",
+			"minigame": "cleaning",
+		},
+		{
+			"id": "replace",
+			"name": "Cambiar módulo",
+			"description": "Sustituye el altavoz completo. Caro, pero estable.",
+			"cost": 20,
+			"time": 30,
+			"difficulty": -0.06,
+			"risk": 0.03,
+			"precision": -0.04,
+			"requires_upgrade": "",
+			"minigame": "screws_connector",
+		},
+	],
+	"camera":
+	[
+		{
+			"id": "clean_lens",
+			"name": "Limpiar lente",
+			"description":
+			"Pule la lente y limpia el módulo. Rápido; un arañazo profundo no se va.",
+			"cost": 0,
+			"time": 20,
+			"difficulty": 0.05,
+			"risk": 0.20,
+			"precision": 0.02,
+			"requires_upgrade": "",
+			"minigame": "cleaning",
+		},
+		{
+			"id": "reseat",
+			"name": "Reasentar módulo",
+			"description": "Desconecta, limpia y vuelve a asentar el flex de cámara.",
+			"cost": 8,
+			"time": 30,
+			"difficulty": 0.05,
+			"risk": 0.10,
+			"precision": 0.04,
+			"requires_upgrade": "",
+			"minigame": "screws_connector",
+		},
+		{
+			"id": "replace",
+			"name": "Cambiar cámara",
+			"description": "Sustituye el módulo completo. Caro, pero recupera el enfoque.",
+			"cost": 24,
+			"time": 30,
+			"difficulty": -0.06,
+			"risk": 0.03,
+			"precision": -0.04,
+			"requires_upgrade": "",
+			"minigame": "screws_connector",
+		},
+	],
+	"button":
+	[
+		{
+			"id": "clean",
+			"name": "Limpiar contacto",
+			"description": "Limpia el contacto y el muelle. Barato; el flex doblado puede volver.",
+			"cost": 0,
+			"time": 20,
+			"difficulty": 0.04,
+			"risk": 0.22,
+			"precision": 0.0,
+			"requires_upgrade": "",
+			"minigame": "cleaning",
+		},
+		{
+			"id": "flex",
+			"name": "Reasentar flex",
+			"description": "Desmonta el botón y asienta el flex con cuidado.",
+			"cost": 6,
+			"time": 28,
+			"difficulty": 0.05,
+			"risk": 0.10,
+			"precision": 0.04,
+			"requires_upgrade": "",
+			"minigame": "screws_connector",
+		},
+		{
+			"id": "replace",
+			"name": "Cambiar flex",
+			"description": "Sustituye el flex del botón. Caro, pero recupera el clic.",
+			"cost": 18,
+			"time": 28,
+			"difficulty": -0.05,
+			"risk": 0.03,
+			"precision": -0.04,
+			"requires_upgrade": "",
+			"minigame": "screws_connector",
+		},
+	],
+	"solder":
+	[
+		{
+			"id": "reflow",
+			"name": "Reflow",
+			"description":
+			"Calienta el pad y vuelve a fundir el estaño. Barato; si hay grieta, vuelve.",
+			"cost": 0,
+			"time": 25,
+			"difficulty": 0.04,
+			"risk": 0.14,
+			"precision": 0.0,
+			"requires_upgrade": "",
+			"minigame": "solder_joint",
+		},
+		{
+			"id": "wire",
+			"name": "Estaño nuevo",
+			"description": "Limpia el pad, añade estaño y suelda el componente. Necesita pulso.",
+			"cost": 4,
+			"time": 35,
+			"difficulty": 0.06,
+			"risk": 0.08,
+			"precision": 0.06,
+			"requires_upgrade": "",
+			"minigame": "solder_joint",
+		},
+		{
+			"id": "board",
+			"name": "Cambiar placa",
+			"description": "Sustituye la placa. La opción definitiva si el cliente paga.",
+			"cost": 35,
+			"time": 44,
+			"difficulty": -0.06,
+			"risk": 0.02,
+			"precision": -0.05,
+			"requires_upgrade": "",
+			"minigame": "screws_connector",
+		},
+	],
 }
 
 ## Frases de reseña por estrellas. La UI las usa para dar feedback tras entregar.
@@ -745,6 +1215,108 @@ const PARTS := {
 			"quality": "standard",
 			"name": "Kit de limpieza",
 			"cost": 12,
+			"reliability": 0.95,
+		},
+	},
+	"speaker":
+	{
+		"original":
+		{
+			"id": "speaker_original",
+			"part_id": "speaker",
+			"quality": "original",
+			"name": "Altavoz original",
+			"cost": 22,
+			"reliability": 0.98,
+		},
+		"compatible":
+		{
+			"id": "speaker_compatible",
+			"part_id": "speaker",
+			"quality": "compatible",
+			"name": "Altavoz compatible",
+			"cost": 14,
+			"reliability": 0.86,
+		},
+		"used":
+		{
+			"id": "speaker_used",
+			"part_id": "speaker",
+			"quality": "used",
+			"name": "Altavoz usado",
+			"cost": 8,
+			"reliability": 0.60,
+		},
+	},
+	"camera":
+	{
+		"original":
+		{
+			"id": "camera_original",
+			"part_id": "camera",
+			"quality": "original",
+			"name": "Cámara original",
+			"cost": 28,
+			"reliability": 0.98,
+		},
+		"compatible":
+		{
+			"id": "camera_compatible",
+			"part_id": "camera",
+			"quality": "compatible",
+			"name": "Cámara compatible",
+			"cost": 18,
+			"reliability": 0.86,
+		},
+		"used":
+		{
+			"id": "camera_used",
+			"part_id": "camera",
+			"quality": "used",
+			"name": "Cámara usada",
+			"cost": 10,
+			"reliability": 0.60,
+		},
+	},
+	"button":
+	{
+		"original":
+		{
+			"id": "button_original",
+			"part_id": "button",
+			"quality": "original",
+			"name": "Flex de botón original",
+			"cost": 12,
+			"reliability": 0.98,
+		},
+		"compatible":
+		{
+			"id": "button_compatible",
+			"part_id": "button",
+			"quality": "compatible",
+			"name": "Flex de botón compatible",
+			"cost": 8,
+			"reliability": 0.86,
+		},
+		"used":
+		{
+			"id": "button_used",
+			"part_id": "button",
+			"quality": "used",
+			"name": "Flex de botón usado",
+			"cost": 5,
+			"reliability": 0.60,
+		},
+	},
+	"solder":
+	{
+		"standard":
+		{
+			"id": "solder_kit",
+			"part_id": "solder",
+			"quality": "standard",
+			"name": "Kit de estaño",
+			"cost": 6,
 			"reliability": 0.95,
 		},
 	},
@@ -1000,6 +1572,48 @@ const CASES := {
 		"notes": "Gustavo dice que él ya cambió la batería. El móvil sigue apagándose.",
 		"demanding": true,
 		"patience": 70,
+	},
+	"c_nina_speaker":
+	{
+		"id": "c_nina_speaker",
+		"client_id": "nina",
+		"fault_id": "speaker",
+		"budget": 82,
+		"difficulty": 2,
+		"title": "No se oye nada",
+		"notes": "Nina ensaya esta noche y el móvil suena a lata.",
+	},
+	"c_sol_camera":
+	{
+		"id": "c_sol_camera",
+		"client_id": "sol",
+		"fault_id": "camera",
+		"budget": 96,
+		"difficulty": 2,
+		"title": "Fotos borrosas",
+		"notes": "Sol tiene una entrega de fotos mañana. La cámara no enfoca.",
+		"demanding": true,
+	},
+	"c_ivo_button":
+	{
+		"id": "c_ivo_button",
+		"client_id": "ivo",
+		"fault_id": "button",
+		"budget": 76,
+		"difficulty": 1,
+		"title": "El botón no responde",
+		"notes": "Ivo no puede encender el móvil para la ruta de mañana.",
+	},
+	"c_rafa_solder":
+	{
+		"id": "c_rafa_solder",
+		"client_id": "rafa",
+		"fault_id": "solder",
+		"budget": 92,
+		"difficulty": 3,
+		"title": "Se apaga al moverlo",
+		"notes":
+		"Rafa lo secó con un trapo y ahora falla al flexionar. La soldadura tiene mala pinta.",
 	},
 }
 

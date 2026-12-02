@@ -47,8 +47,89 @@ static func texture(style: String, seed: int = 1) -> ImageTexture:
 			_rust(image, rng)
 		"crack":
 			_crack(image, rng)
+		"skin":
+			_skin(image, rng)
+		"cloth":
+			_cloth(image, rng)
+		"hair":
+			_hair(image, rng)
 		_:
 			_plaster(image, rng)
+	return ImageTexture.create_from_image(image)
+
+
+## Atlas facial de 128 px. La cara normal solo aporta piel, sombras y
+## detalles; ojos, cejas y boca los pone la geometría 3D. La variante de
+## horror pinta una sonrisa imposible que la mandíbula deja al descubierto.
+static func face_texture(look: Dictionary, horror: bool = false) -> ImageTexture:
+	var size := 128
+	var image := Image.create(size, size, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(look.get("seed", 1)) + (911 if horror else 0)
+	var skin := Color(str(look.get("skin", "b98a68")))
+	if horror:
+		skin = skin.lerp(Color(0.58, 0.56, 0.52), 0.55).darkened(0.12)
+	_fill(image, skin, rng, 0.014)
+	_face_vertical_light(image, size)
+	_face_cheeks(image, size, skin)
+	_face_sockets(image, size, skin, horror)
+	_face_brow_shadow(image, size, skin, horror)
+	_face_nose(image, size, skin)
+	_face_stubble(image, size, look, rng)
+	_face_freckles(image, size, look, rng)
+	_face_scar(image, size, look)
+	_face_wrinkles(image, size, look)
+	_face_mouth_crease(image, size, skin)
+	if horror:
+		_face_horror_grin(image, size, rng)
+		_face_horror_cracks(image, size, rng)
+	return ImageTexture.create_from_image(image)
+
+
+static func ghost_photo(seed: int = 1313) -> ImageTexture:
+	var size := 64
+	var image := Image.create(size, size, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	for y in size:
+		for x in size:
+			var noise := rng.randf_range(-0.035, 0.035)
+			var base := 0.075 + noise
+			var vignette := 1.0 - clampf(Vector2(x - 32, y - 32).length() / 46.0, 0.0, 0.75)
+			image.set_pixel(
+				x, y, Color(base * vignette, base * vignette * 0.92, base * vignette * 0.78)
+			)
+	for y in range(10, 54):
+		for x in range(16, 48):
+			var dx := float(x - 32) / 16.0
+			var dy := float(y - 31) / 22.0
+			if dx * dx + dy * dy < 1.0:
+				var shade := 0.58 + rng.randf_range(-0.035, 0.035)
+				image.set_pixel(x, y, Color(shade, shade * 0.92, shade * 0.78))
+	for y in range(4, 30):
+		for x in range(12, 52):
+			var dx := float(x - 32) / 22.0
+			var dy := float(y - 16) / 16.0
+			if dx * dx + dy * dy < 1.0:
+				image.set_pixel(x, y, Color(0.035, 0.028, 0.022))
+	for eye in [Vector2(26, 29), Vector2(38, 29)]:
+		for y in range(int(eye.y) - 2, int(eye.y) + 3):
+			for x in range(int(eye.x) - 2, int(eye.x) + 3):
+				image.set_pixel(x, y, Color(0.015, 0.012, 0.01))
+	for y in range(39, 46):
+		for x in range(27, 38):
+			var dx := float(x - 32) / 6.0
+			var dy := float(y - 42) / 3.5
+			if dx * dx + dy * dy < 1.0:
+				image.set_pixel(x, y, Color(0.04, 0.015, 0.012))
+	for index in 9:
+		var sx := rng.randi_range(0, size - 1)
+		var sy := rng.randi_range(0, size - 1)
+		var length := rng.randi_range(4, 14)
+		for step in length:
+			var px := clampi(sx + step, 0, size - 1)
+			var py := clampi(sy + int(step * 0.4), 0, size - 1)
+			image.set_pixel(px, py, Color(0.42, 0.38, 0.28))
 	return ImageTexture.create_from_image(image)
 
 
@@ -351,9 +432,343 @@ static func _crack(image: Image, rng: RandomNumberGenerator) -> void:
 		_line(image, from, to, Color(0.22, 0.28, 0.32), 0.45)
 
 
-static func _fill(image: Image, base: Color, rng: RandomNumberGenerator, variation: float) -> void:
+static func _skin(image: Image, rng: RandomNumberGenerator) -> void:
+	_fill(image, Color(0.88, 0.84, 0.80), rng, 0.018)
+	for _i in 16:
+		_stain(
+			image,
+			Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE)),
+			rng.randf_range(1.0, 4.0),
+			Color(0.66, 0.56, 0.50),
+			0.20
+		)
+	for _i in 8:
+		_line(
+			image,
+			Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE)),
+			Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE)),
+			Color(0.70, 0.64, 0.58),
+			0.18
+		)
+
+
+static func _cloth(image: Image, rng: RandomNumberGenerator) -> void:
+	_fill(image, Color(0.82, 0.82, 0.82), rng, 0.020)
 	for y in SIZE:
-		for x in SIZE:
+		if y % 4 == 0:
+			for x in SIZE:
+				image.set_pixel(x, y, _shade(image.get_pixel(x, y), -0.025))
+	for x in SIZE:
+		if x % 6 == 0:
+			for y in SIZE:
+				image.set_pixel(x, y, _shade(image.get_pixel(x, y), -0.020))
+	for _i in 7:
+		_stain(
+			image,
+			Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE)),
+			rng.randf_range(2.0, 8.0),
+			Color(0.40, 0.38, 0.34),
+			0.26
+		)
+	for _i in 5:
+		_line(
+			image,
+			Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE)),
+			Vector2i(rng.randi_range(0, SIZE), rng.randi_range(0, SIZE)),
+			Color(0.72, 0.70, 0.66),
+			0.22
+		)
+
+
+static func _hair(image: Image, rng: RandomNumberGenerator) -> void:
+	_fill(image, Color(0.84, 0.80, 0.76), rng, 0.025)
+	for _i in 22:
+		var x := rng.randi_range(0, SIZE)
+		_line(
+			image,
+			Vector2i(x, 0),
+			Vector2i(clampi(x + rng.randi_range(-3, 3), 0, SIZE), SIZE),
+			Color(0.66, 0.60, 0.52),
+			0.28
+		)
+	for _i in 12:
+		var x := rng.randi_range(0, SIZE)
+		_line(
+			image,
+			Vector2i(x, 0),
+			Vector2i(clampi(x + rng.randi_range(-2, 2), 0, SIZE), SIZE),
+			Color(0.20, 0.17, 0.14),
+			0.30
+		)
+
+
+static func _face_vertical_light(image: Image, size: int) -> void:
+	for y in size:
+		var shade := lerpf(0.035, -0.070, float(y) / float(size))
+		for x in size:
+			var edge := absf(float(x) / float(size) - 0.5) * 2.0
+			var color := _shade(image.get_pixel(x, y), shade - edge * 0.030)
+			image.set_pixel(x, y, color)
+
+
+static func _face_cheeks(image: Image, size: int, skin: Color) -> void:
+	_stain(
+		image,
+		Vector2i(int(size * 0.20), int(size * 0.54)),
+		size * 0.10,
+		skin.lightened(0.045),
+		0.18
+	)
+	_stain(
+		image,
+		Vector2i(int(size * 0.80), int(size * 0.54)),
+		size * 0.10,
+		skin.lightened(0.045),
+		0.18
+	)
+	_stain(
+		image, Vector2i(int(size * 0.50), int(size * 0.90)), size * 0.09, skin.darkened(0.06), 0.14
+	)
+
+
+static func _face_sockets(image: Image, size: int, skin: Color, horror: bool) -> void:
+	var socket := Color(0.015, 0.012, 0.010) if horror else Color(0.10, 0.075, 0.060)
+	var strength := 0.92 if horror else 0.36
+	for side in [0.30, 0.70]:
+		_stain(image, Vector2i(int(size * side), int(size * 0.355)), size * 0.10, socket, strength)
+	for side in [0.30, 0.70]:
+		var x := int(size * side)
+		_line(
+			image,
+			Vector2i(x - int(size * 0.07), int(size * 0.465)),
+			Vector2i(x + int(size * 0.07), int(size * 0.475)),
+			skin.darkened(0.30),
+			0.32
+		)
+
+
+static func _face_brow_shadow(image: Image, size: int, skin: Color, horror: bool) -> void:
+	var color := Color(0.015, 0.012, 0.010) if horror else skin.darkened(0.42)
+	var strength := 0.70 if horror else 0.34
+	_line(
+		image,
+		Vector2i(int(size * 0.20), int(size * 0.225)),
+		Vector2i(int(size * 0.39), int(size * 0.185)),
+		color,
+		strength
+	)
+	_line(
+		image,
+		Vector2i(int(size * 0.61), int(size * 0.185)),
+		Vector2i(int(size * 0.80), int(size * 0.225)),
+		color,
+		strength
+	)
+
+
+static func _face_nose(image: Image, size: int, skin: Color) -> void:
+	var shadow := skin.darkened(0.22)
+	_line(
+		image,
+		Vector2i(int(size * 0.49), int(size * 0.34)),
+		Vector2i(int(size * 0.49), int(size * 0.56)),
+		shadow,
+		0.30
+	)
+	_line(
+		image,
+		Vector2i(int(size * 0.51), int(size * 0.34)),
+		Vector2i(int(size * 0.51), int(size * 0.56)),
+		skin.lightened(0.05),
+		0.22
+	)
+	_stain(image, Vector2i(int(size * 0.45), int(size * 0.565)), size * 0.022, shadow, 0.55)
+	_stain(image, Vector2i(int(size * 0.55), int(size * 0.565)), size * 0.022, shadow, 0.55)
+	_stain(image, Vector2i(int(size * 0.50), int(size * 0.50)), size * 0.045, shadow, 0.10)
+
+
+static func _face_stubble(
+	image: Image, size: int, look: Dictionary, rng: RandomNumberGenerator
+) -> void:
+	var amount := clampf(float(look.get("stubble", 0.0)), 0.0, 1.0)
+	if amount <= 0.0:
+		return
+	var dots := int(amount * 260.0)
+	var jaw := Color(str(look.get("skin", "b98a68"))).darkened(0.30)
+	for _i in dots:
+		var x := rng.randi_range(int(size * 0.12), int(size * 0.88))
+		var y := rng.randi_range(int(size * 0.60), int(size * 0.96))
+		image.set_pixel(x, y, image.get_pixel(x, y).lerp(jaw, 0.35 * amount))
+	for side in [0.16, 0.84]:
+		_line(
+			image,
+			Vector2i(int(size * side), int(size * 0.58)),
+			Vector2i(int(size * (0.30 if side < 0.5 else 0.70)), int(size * 0.90)),
+			jaw,
+			0.16 * amount
+		)
+
+
+static func _face_freckles(
+	image: Image, size: int, look: Dictionary, rng: RandomNumberGenerator
+) -> void:
+	var amount := clampf(float(look.get("freckles", 0.0)), 0.0, 1.0)
+	if amount <= 0.0:
+		return
+	var color := Color(str(look.get("skin", "b98a68"))).darkened(0.24)
+	for _i in int(amount * 46.0):
+		var x := rng.randi_range(int(size * 0.20), int(size * 0.80))
+		var y := rng.randi_range(int(size * 0.42), int(size * 0.62))
+		image.set_pixel(x, y, color)
+		if x + 1 < size:
+			image.set_pixel(x + 1, y, color)
+
+
+static func _face_scar(image: Image, size: int, look: Dictionary) -> void:
+	if not bool(look.get("scar", false)):
+		return
+	var from := Vector2i(int(size * 0.23), int(size * 0.30))
+	var to := Vector2i(int(size * 0.35), int(size * 0.56))
+	_line(image, from, to, Color(0.74, 0.66, 0.58), 0.72)
+	_line(image, from + Vector2i(1, 0), to + Vector2i(1, 0), Color(0.34, 0.20, 0.16), 0.46)
+
+
+static func _face_wrinkles(image: Image, size: int, look: Dictionary) -> void:
+	var amount := clampf(float(look.get("wrinkles", 0.0)), 0.0, 1.0)
+	if amount <= 0.0:
+		return
+	var color := Color(str(look.get("skin", "b98a68"))).darkened(0.34)
+	for offset in [-0.035, 0.0, 0.035]:
+		_line(
+			image,
+			Vector2i(int(size * (0.32 + offset)), int(size * 0.175)),
+			Vector2i(int(size * (0.46 + offset)), int(size * 0.160)),
+			color,
+			0.26 * amount
+		)
+	for side in [0.22, 0.78]:
+		for offset in [-0.025, 0.0, 0.025]:
+			var x := int(size * side)
+			_line(
+				image,
+				Vector2i(x, int(size * (0.350 + offset))),
+				Vector2i(
+					x + (int(size * 0.05) * (1 if side < 0.5 else -1)), int(size * (0.370 + offset))
+				),
+				color,
+				0.20 * amount
+			)
+
+
+static func _face_mouth_crease(image: Image, size: int, skin: Color) -> void:
+	var color := skin.darkened(0.34)
+	_line(
+		image,
+		Vector2i(int(size * 0.41), int(size * 0.640)),
+		Vector2i(int(size * 0.59), int(size * 0.640)),
+		color,
+		0.28
+	)
+	_line(
+		image,
+		Vector2i(int(size * 0.36), int(size * 0.615)),
+		Vector2i(int(size * 0.41), int(size * 0.640)),
+		color,
+		0.18
+	)
+	_line(
+		image,
+		Vector2i(int(size * 0.64), int(size * 0.615)),
+		Vector2i(int(size * 0.59), int(size * 0.640)),
+		color,
+		0.18
+	)
+
+
+static func _face_horror_grin(image: Image, size: int, rng: RandomNumberGenerator) -> void:
+	_ellipse(
+		image,
+		Vector2i(int(size * 0.50), int(size * 0.64)),
+		size * 0.34,
+		size * 0.100,
+		Color(0.012, 0.006, 0.006),
+		0.98
+	)
+	for x in range(int(size * 0.18), int(size * 0.82), int(size * 0.035)):
+		var teeth_color := Color(0.86, 0.82, 0.66)
+		if rng.randf() < 0.25:
+			teeth_color = Color(0.64, 0.58, 0.40)
+		_rect(image, x + 1, int(size * 0.575), int(size * 0.026), int(size * 0.038), teeth_color)
+		_rect(image, x + 1, int(size * 0.665), int(size * 0.026), int(size * 0.036), teeth_color)
+	_line(
+		image,
+		Vector2i(int(size * 0.16), int(size * 0.60)),
+		Vector2i(int(size * 0.09), int(size * 0.52)),
+		Color(0.02, 0.01, 0.01),
+		0.85
+	)
+	_line(
+		image,
+		Vector2i(int(size * 0.84), int(size * 0.60)),
+		Vector2i(int(size * 0.91), int(size * 0.52)),
+		Color(0.02, 0.01, 0.01),
+		0.85
+	)
+
+
+static func _face_horror_cracks(image: Image, size: int, rng: RandomNumberGenerator) -> void:
+	for _i in 5:
+		var from := Vector2i(
+			rng.randi_range(int(size * 0.10), int(size * 0.90)),
+			rng.randi_range(int(size * 0.12), int(size * 0.50))
+		)
+		var to := Vector2i(
+			clampi(from.x + rng.randi_range(-int(size * 0.12), int(size * 0.12)), 0, size - 1),
+			clampi(from.y + rng.randi_range(int(size * 0.08), int(size * 0.22)), 0, size - 1)
+		)
+		_line(image, from, to, Color(0.02, 0.012, 0.012), 0.72)
+	for _i in 4:
+		var x := rng.randi_range(int(size * 0.18), int(size * 0.82))
+		var y := rng.randi_range(int(size * 0.50), int(size * 0.82))
+		_line(
+			image,
+			Vector2i(x, y),
+			Vector2i(x + rng.randi_range(-4, 4), y + rng.randi_range(5, 14)),
+			Color(0.24, 0.04, 0.04),
+			0.55
+		)
+
+
+static func _rect(image: Image, x: int, y: int, width: int, height: int, color: Color) -> void:
+	for py in range(y, y + height):
+		for px in range(x, x + width):
+			if px >= 0 and px < image.get_width() and py >= 0 and py < image.get_height():
+				image.set_pixel(px, py, color)
+
+
+static func _ellipse(
+	image: Image, center: Vector2i, rx: float, ry: float, color: Color, strength: float
+) -> void:
+	var start_x := maxi(0, center.x - int(ceil(rx)))
+	var end_x := mini(image.get_width(), center.x + int(ceil(rx)) + 1)
+	var start_y := maxi(0, center.y - int(ceil(ry)))
+	var end_y := mini(image.get_height(), center.y + int(ceil(ry)) + 1)
+	for y in range(start_y, end_y):
+		for x in range(start_x, end_x):
+			var nx := (float(x) - float(center.x)) / maxf(1.0, rx)
+			var ny := (float(y) - float(center.y)) / maxf(1.0, ry)
+			var distance := nx * nx + ny * ny
+			if distance > 1.0:
+				continue
+			var factor := (1.0 - distance) * strength
+			image.set_pixel(x, y, image.get_pixel(x, y).lerp(color, factor))
+
+
+static func _fill(image: Image, base: Color, rng: RandomNumberGenerator, variation: float) -> void:
+	var width := image.get_width()
+	var height := image.get_height()
+	for y in height:
+		for x in width:
 			var noise := rng.randf_range(-variation, variation)
 			image.set_pixel(x, y, _shade(base, noise))
 
@@ -362,8 +777,10 @@ static func _stain(
 	image: Image, center: Vector2i, radius: float, color: Color, strength: float
 ) -> void:
 	var r := int(ceil(radius))
-	for y in range(maxi(0, center.y - r), mini(SIZE, center.y + r + 1)):
-		for x in range(maxi(0, center.x - r), mini(SIZE, center.x + r + 1)):
+	var width := image.get_width()
+	var height := image.get_height()
+	for y in range(maxi(0, center.y - r), mini(height, center.y + r + 1)):
+		for x in range(maxi(0, center.x - r), mini(width, center.x + r + 1)):
 			var distance := Vector2(float(x - center.x), float(y - center.y)).length()
 			if distance > radius:
 				continue
@@ -377,11 +794,13 @@ static func _line(
 	var steps := maxi(absi(to.x - from.x), absi(to.y - from.y))
 	if steps <= 0:
 		return
+	var width := image.get_width()
+	var height := image.get_height()
 	for i in steps:
 		var t := float(i) / float(steps)
 		var x := int(round(lerpf(float(from.x), float(to.x), t)))
 		var y := int(round(lerpf(float(from.y), float(to.y), t)))
-		if x < 0 or x >= SIZE or y < 0 or y >= SIZE:
+		if x < 0 or x >= width or y < 0 or y >= height:
 			continue
 		image.set_pixel(x, y, image.get_pixel(x, y).lerp(color, strength))
 

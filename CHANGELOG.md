@@ -14,12 +14,44 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Fuente OFL empaquetada.
 - Android.
 
+## [0.4.1] — 2026-12-01
+
+### Added
+
+- Clientes procedurales con `ClientBody`, `ClientFace`, `ClientLooks` y `ClientPresence`: cuerpo, ropa, pelo, ojos, boca y expresiones.
+- Atlas facial de 128 px y variantes de horror por tensión; el Rival es el más propenso.
+- Planos cortos de cámara en la llegada y en los momentos de horror.
+- Reparaciones contextuales: el minijuego de tornillos muestra batería, puerto, cámara, botón o altavoz según la avería.
+- Cuatro averías nuevas: altavoz, cámara, botón de encendido y soldadura fría.
+- Cuatro casos nuevos y cuatro familias de piezas.
+- Minijuego 3D de soldadura (`solder_joint`) con calor, estaño, pad y componente frágil.
+- Sustos durante la reparación: foto en la pantalla, apagón del local y susurro.
+- Sonido de susurro procedural y foto fantasma generada por código.
+- Destornillador animado que baja, gira 270° y vuelve.
+- Coste de tiempo y paciencia visible en pruebas, rutas y reparación.
+- `smoke_horror.gd`, `smoke_new_faults.gd` y escenarios contextuales en `smoke_minigames_3d.gd`.
+- 14 pruebas nuevas de clientes; total 91.
+
+### Changed
+
+- El `SubViewport` del CRT sube a 1280×960 con UI escalada 2×; el postproceso baja dither/scanlines al enfocar el terminal.
+- La cámara del CRT se ajusta para que el menú se lea sin perder la estética de monitor.
+- El cliente mira hacia la cámara, camina con orientación correcta y expresa tensión/horror.
+- El HUD de reparación muestra el objetivo concreto de cada avería.
+
 ## [0.4.0] — 2026-11-30
 
 ### Added
 
 - Menú CRT interactivo en el `SubViewport` del monitor, con proyección del ratón 3D → UV y botones reales.
+- CRT a 1280×960 con UI escalada 2× y postproceso adaptativo al enfocar el terminal: texto nítido sin perder scanlines.
 - `CrtMenu`: campaña, fama, contrato, próximo hito, ayuda y confirmación dentro del terminal.
+- Cliente low-poly que cruza el mostrador, deja el dispositivo y espera; secuencia de llegada con la UI oculta.
+- Cuatro averías nuevas: altavoz, cámara, botón de encendido y soldadura fría.
+- Cuatro casos nuevos y cuatro familias de piezas.
+- Minijuego 3D de soldadura (`solder_joint`) con calor, estaño, pad y componente frágil.
+- Destornillador animado que baja, gira 270° y vuelve; chispas y sonido por tornillo.
+- Coste de tiempo y paciencia visible en pruebas, rutas y reparación.
 - Plan de reparación con inspección, tres rutas por avería, coste/tiempo/riesgo/precisión y pieza.
 - Causas secundarias telegrafiadas (`ComplicationModel`) y microscopio que las revela.
 - Capa de precisión en los tres minijuegos 3D; las rutas estrechan tolerancias y tiempo.
@@ -32,7 +64,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Efectos de evento: fama, modificador de alquiler, casos extra, banderas y descuentos.
 - Silueta de cliente esperando, luz de puerta, “TOC TOC”, partículas de lluvia y motas de lámpara.
 - Iluminación y postproceso ajustados; CRT más legible.
-- 27 pruebas nuevas; total 75.
+- 29 pruebas nuevas; total 77.
 - `smoke_crt_input.gd`: clic real proyectado del mundo 3D al monitor.
 
 ### Changed

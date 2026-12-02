@@ -12,6 +12,7 @@ const GREEN := Color(0.45, 1.0, 0.56)
 const DIM := Color(0.22, 0.62, 0.31)
 const AMBER := Color(1.0, 0.72, 0.28)
 const RED := Color(1.0, 0.32, 0.22)
+const FONT_SCALE := 1.2
 
 var _main_panel: Control
 var _help_panel: Control
@@ -109,10 +110,18 @@ func _build() -> void:
 	column.add_child(header)
 	var terminal := _label("TALLER 07 // TERMINAL", 14, GREEN)
 	terminal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	terminal.autowrap_mode = TextServer.AUTOWRAP_OFF
 	header.add_child(terminal)
 	_week_label = _label("SEMANA 1/4", 12, DIM)
+	_week_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_week_label.custom_minimum_size.x = 112
 	header.add_child(_week_label)
-	header.add_child(_label("v0.4", 10, DIM))
+	var version := _label("v0.4", 10, DIM)
+	version.autowrap_mode = TextServer.AUTOWRAP_OFF
+	header.add_child(version)
+	var quit_button := _button("SALIR", 22, false)
+	quit_button.pressed.connect(_on_quit)
+	header.add_child(quit_button)
 
 	var separator := HSeparator.new()
 	separator.add_theme_stylebox_override("separator", _line_style(DIM))
@@ -145,15 +154,6 @@ func _build() -> void:
 	help_button.pressed.connect(_on_help)
 	left.add_child(help_button)
 
-	var quit_button := _button("SALIR", 28, false)
-	quit_button.pressed.connect(_on_quit)
-	left.add_child(quit_button)
-
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.add_child(spacer)
-	left.add_child(_label("RATÓN: APUNTAR AL MONITOR Y PULSAR", 9, DIM))
-
 	var right := VBoxContainer.new()
 	right.custom_minimum_size = Vector2(286, 0)
 	right.add_theme_constant_override("separation", 4)
@@ -169,28 +169,11 @@ func _build() -> void:
 	right.add_child(_spacer(4))
 	_contract_label = _label("CONTRATO: --", 10, DIM)
 	right.add_child(_contract_label)
-	right.add_child(_spacer(5))
-	right.add_child(_label("HERRAMIENTAS Y MEJORAS", 10, RED))
-	var upgrades := _label(_upgrade_summary(), 10, DIM)
-	upgrades.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	right.add_child(upgrades)
 	right.add_child(_spacer(4))
-	right.add_child(
-		_label(
-			(
-				"3 días por semana. 4 semanas de campaña.\n"
-				+ "La fama desbloquea mejoras; no se farmea."
-			),
-			9,
-			DIM
-		)
-	)
-
-	var footer := HSeparator.new()
-	footer.add_theme_stylebox_override("separator", _line_style(DIM))
-	column.add_child(footer)
+	right.add_child(_label("RATÓN: APUNTAR AL MONITOR", 9, DIM))
+	right.add_child(_spacer(6))
 	_status_label = _label("> LISTO. EL BARRIO ESPERA.", 10, GREEN)
-	column.add_child(_status_label)
+	right.add_child(_status_label)
 
 	_build_help()
 	_build_confirm()
@@ -288,7 +271,7 @@ func _label(text: String, size: int, color: Color) -> Label:
 	var result := Label.new()
 	result.text = text
 	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result.add_theme_font_size_override("font_size", size)
+	result.add_theme_font_size_override("font_size", maxi(9, int(round(size * FONT_SCALE))))
 	result.add_theme_color_override("font_color", color)
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return result
@@ -303,7 +286,7 @@ func _spacer(height: float) -> Control:
 
 func _button(text: String, height: int, primary: bool) -> Button:
 	var result := UiTheme.button(text, height)
-	result.add_theme_font_size_override("font_size", 11)
+	result.add_theme_font_size_override("font_size", 15)
 	if primary:
 		result.add_theme_stylebox_override(
 			"normal", UiTheme.stylebox(Color(0.12, 0.34, 0.18), GREEN, 1, 1, 4)
@@ -324,26 +307,6 @@ func _line() -> HSeparator:
 
 func _line_style(color: Color) -> StyleBoxFlat:
 	return UiTheme.stylebox(color, Color.TRANSPARENT, 0, 0, 0)
-
-
-func _upgrade_summary() -> String:
-	var names: Array[String] = []
-	for tool_id in GameSession.meta.get("unlocked_tools", []):
-		var tool := GameSession.content.get_tool(str(tool_id))
-		if tool != null:
-			names.append(tool.name)
-	for upgrade_id in GameSession.meta.get("unlocked_upgrades", []):
-		names.append(_upgrade_name(str(upgrade_id)))
-	if names.is_empty():
-		return "NINGUNA TODAVÍA"
-	return " · ".join(names)
-
-
-func _upgrade_name(upgrade_id: String) -> String:
-	for unlock in GameData.UNLOCKS:
-		if str(unlock.get("id", "")) == upgrade_id:
-			return str(unlock.get("name", upgrade_id))
-	return upgrade_id
 
 
 func _on_new_run() -> void:

@@ -171,18 +171,18 @@ func all_events() -> Array[EventModel]:
 func validate() -> Array[String]:
 	var errors: Array[String] = []
 
-	if _faults.size() != 4:
-		errors.append("Se esperaban 4 averías y hay %d." % _faults.size())
-	if _cases.size() != 11:
-		errors.append("Se esperaban 11 casos y hay %d." % _cases.size())
+	if _faults.size() != 8:
+		errors.append("Se esperaban 8 averías y hay %d." % _faults.size())
+	if _cases.size() != 15:
+		errors.append("Se esperaban 15 casos y hay %d." % _cases.size())
 	if _clients.size() != 11:
 		errors.append("Se esperaban 11 clientes y hay %d." % _clients.size())
 	if _tools.size() != 4:
 		errors.append("Se esperaban 4 herramientas y hay %d." % _tools.size())
 	if _events.size() != 8:
 		errors.append("Se esperaban 8 eventos y hay %d." % _events.size())
-	if _routes.size() != 4:
-		errors.append("Se esperaban rutas para 4 averías y hay %d." % _routes.size())
+	if _routes.size() != 8:
+		errors.append("Se esperaban rutas para 8 averías y hay %d." % _routes.size())
 
 	for fault in _faults.values():
 		var fault_model: FaultModel = fault
@@ -190,7 +190,7 @@ func validate() -> Array[String]:
 			errors.append(
 				"La avería %s apunta a una familia de piezas inexistente." % fault_model.id
 			)
-		if fault_model.minigame not in ["heat_pry", "screws_connector", "cleaning"]:
+		if fault_model.minigame not in ["heat_pry", "screws_connector", "cleaning", "solder_joint"]:
 			errors.append(
 				(
 					"La avería %s usa un minijuego desconocido: %s."
@@ -233,7 +233,10 @@ func validate() -> Array[String]:
 			var route_model: RepairRouteModel = route
 			if route_model.id == "":
 				errors.append("La avería %s tiene una ruta sin id." % fault_id)
-			if route_model.minigame not in ["heat_pry", "screws_connector", "cleaning"]:
+			if (
+				route_model.minigame
+				not in ["heat_pry", "screws_connector", "cleaning", "solder_joint"]
+			):
 				errors.append(
 					(
 						"La ruta %s de %s usa un minijuego desconocido: %s."
@@ -259,10 +262,10 @@ func validate() -> Array[String]:
 		var family: Dictionary = _parts[part_id]
 		if family.is_empty():
 			errors.append("La familia de piezas %s está vacía." % part_id)
-		if part_id != "cleaning" and family.size() < 3:
+		if part_id not in ["cleaning", "solder"] and family.size() < 3:
 			errors.append("La familia de piezas %s no tiene las tres calidades." % part_id)
-		if part_id == "cleaning" and not family.has("standard"):
-			errors.append("La familia de limpieza no tiene kit estándar.")
+		if part_id in ["cleaning", "solder"] and not family.has("standard"):
+			errors.append("La familia %s no tiene kit estándar." % part_id)
 
 	var used_faults: Dictionary = {}
 	var used_clients: Dictionary = {}

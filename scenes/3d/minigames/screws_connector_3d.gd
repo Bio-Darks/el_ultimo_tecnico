@@ -20,6 +20,11 @@ var _hold_label: Label3D
 var _sparks: CPUParticles3D
 var _result_label: Label3D
 var _warning_label: Label3D
+var _screwdriver: Node3D
+var _screwdriver_tween: Tween
+var _tool_busy := false
+var _target_module: Node3D
+var _target_built := ""
 var _stuck_ring_material: StandardMaterial3D
 var _held_screw := -1
 var _hold := 0.0
@@ -40,6 +45,7 @@ func _ready() -> void:
 	_build_phone()
 	_build_cover()
 	_build_internals()
+	_build_screwdriver()
 	_build_gauges()
 	_build_effects()
 	_set_title("ABRIR TAPA · TORNILLOS", "CLIC EN LOS TORNILLOS · EL ROJO SE ATASCA")
@@ -48,6 +54,15 @@ func _ready() -> void:
 
 func _on_setup() -> void:
 	_apply_difficulty()
+	if _target_built != target_id:
+		if _internals != null and is_instance_valid(_internals):
+			remove_child(_internals)
+			_internals.queue_free()
+		_connector = null
+		_ribbon = null
+		_connector_label = null
+		_connector_x = _connector_start
+		_build_internals()
 
 
 func get_status() -> Dictionary:
@@ -70,6 +85,7 @@ func get_status() -> Dictionary:
 	status["screws_total"] = _screws.size()
 	status["connector"] = clampf(connector_progress, 0.0, 1.0)
 	status["cover_open"] = _cover_open
+	status["target"] = _target_flex_label()
 	return status
 
 
@@ -284,7 +300,6 @@ func _build_internals() -> void:
 	var board_mat := ProcTextures.make_material(
 		"board", 621, Color(0.7, 1.0, 0.75), Vector2(1.2, 1.6), Color(0.02, 0.1, 0.04), 0.2
 	)
-	var battery_mat := ProcTextures.make_material("plastic", 623, Color(0.20, 0.22, 0.18))
 	_internals = Node3D.new()
 	_internals.name = "Internals"
 	_internals.visible = false
@@ -297,6 +312,23 @@ func _build_internals() -> void:
 			Vector3(-0.16 + index * 0.1, 0.034, -0.075),
 			ProcTextures.make_material("metal", 625 + index, Color(0.4, 0.42, 0.38))
 		)
+	match target_id:
+		"charging_port":
+			_build_port_module()
+		"camera":
+			_build_camera_module()
+		"button":
+			_build_button_module()
+		"speaker":
+			_build_speaker_module()
+		_:
+			_build_battery_module()
+	_build_connector()
+	_target_built = target_id
+
+
+func _build_battery_module() -> void:
+	var battery_mat := ProcTextures.make_material("plastic", 623, Color(0.20, 0.22, 0.18))
 	_battery_mesh = PropKit.box(
 		_internals, Vector3(0.27, 0.008, 0.13), Vector3(-0.03, 0.037, -0.01), battery_mat
 	)
@@ -309,19 +341,118 @@ func _build_internals() -> void:
 		Vector3(-90, 0, 0),
 		0.0014
 	)
+	_target_module = _battery_mesh
+
+
+func _build_port_module() -> void:
+	var module := Node3D.new()
+	module.name = "PortModule"
+	module.position = Vector3(0.02, 0.034, 0.12)
+	_internals.add_child(module)
 	PropKit.box(
-		_internals,
-		Vector3(0.08, 0.003, 0.02),
-		Vector3(0.09, 0.034, 0.105),
-		ProcTextures.make_color_material(Color(0.12, 0.10, 0.06))
+		module,
+		Vector3(0.09, 0.004, 0.035),
+		Vector3.ZERO,
+		ProcTextures.make_color_material(Color(0.05, 0.05, 0.045))
+	)
+	PropKit.box(
+		module,
+		Vector3(0.04, 0.003, 0.018),
+		Vector3(0, 0.003, 0.005),
+		ProcTextures.make_material("metal", 641, Color(0.62, 0.58, 0.42))
+	)
+	for index in 5:
+		PropKit.box(
+			module,
+			Vector3(0.003, 0.002, 0.012),
+			Vector3(-0.012 + index * 0.006, 0.004, 0.01),
+			ProcTextures.make_color_material(Color(0.8, 0.66, 0.28), Color(1.0, 0.78, 0.3), 0.5)
+		)
+	_target_module = module
+
+
+func _build_camera_module() -> void:
+	var module := Node3D.new()
+	module.name = "CameraModule"
+	module.position = Vector3(0.04, 0.035, 0.08)
+	_internals.add_child(module)
+	PropKit.box(
+		module,
+		Vector3(0.09, 0.008, 0.065),
+		Vector3.ZERO,
+		ProcTextures.make_color_material(Color(0.035, 0.04, 0.035))
+	)
+	PropKit.cylinder(
+		module,
+		0.018,
+		0.006,
+		Vector3(0, 0.009, 0),
+		ProcTextures.make_color_material(Color(0.05, 0.1, 0.12), Color(0.15, 0.4, 0.5), 0.8, true),
+		Vector3.ZERO,
+		10
+	)
+	PropKit.torus(
+		module,
+		0.019,
+		0.026,
+		Vector3(0, 0.01, 0),
+		ProcTextures.make_material("metal", 643, Color(0.55, 0.56, 0.5))
+	)
+	_target_module = module
+
+
+func _build_button_module() -> void:
+	var module := Node3D.new()
+	module.name = "ButtonModule"
+	module.position = Vector3(0.08, 0.034, 0.09)
+	_internals.add_child(module)
+	PropKit.box(
+		module,
+		Vector3(0.05, 0.004, 0.08),
+		Vector3.ZERO,
+		ProcTextures.make_color_material(Color(0.24, 0.17, 0.08))
+	)
+	PropKit.cylinder(
+		module,
+		0.012,
+		0.006,
+		Vector3(0, 0.005, 0.02),
+		ProcTextures.make_material("metal", 645, Color(0.45, 0.45, 0.4)),
+		Vector3.ZERO,
+		8
+	)
+	for index in 4:
+		PropKit.box(
+			module,
+			Vector3(0.003, 0.002, 0.025),
+			Vector3(-0.012 + index * 0.008, 0.003, -0.02),
+			ProcTextures.make_color_material(Color(0.75, 0.62, 0.25), Color(0.95, 0.75, 0.3), 0.4)
+		)
+	_target_module = module
+
+
+func _build_speaker_module() -> void:
+	var module := Node3D.new()
+	module.name = "SpeakerModule"
+	module.position = Vector3(0.0, 0.035, 0.09)
+	_internals.add_child(module)
+	PropKit.box(
+		module,
+		Vector3(0.1, 0.01, 0.08),
+		Vector3.ZERO,
+		ProcTextures.make_color_material(Color(0.06, 0.07, 0.06))
 	)
 	for index in 6:
 		PropKit.box(
-			_internals,
-			Vector3(0.0025, 0.002, 0.016),
-			Vector3(0.065 + index * 0.01, 0.0365, 0.105),
-			ProcTextures.make_color_material(Color(0.72, 0.62, 0.25), Color(0.9, 0.75, 0.3), 0.3)
+			module,
+			Vector3(0.075, 0.002, 0.004),
+			Vector3(0, 0.006, -0.03 + index * 0.012),
+			ProcTextures.make_color_material(Color(0.02, 0.022, 0.02))
 		)
+	_target_module = module
+
+
+func _build_connector() -> void:
 	_connector = Node3D.new()
 	_connector.name = "FlexConnector"
 	_connector.position = Vector3(_connector_x, 0.041, 0.105)
@@ -348,9 +479,47 @@ func _build_internals() -> void:
 			ProcTextures.make_color_material(Color(0.9, 0.76, 0.3), Color(1.0, 0.8, 0.3), 0.5)
 		)
 	_connector_label = PropKit.billboard_label(
-		_connector, "FLEX", Vector3(0, 0.035, 0), 9, Color(0.8, 1.0, 0.7), 0.001, 2
+		_connector, _target_flex_label(), Vector3(0, 0.035, 0), 9, Color(0.8, 1.0, 0.7), 0.001, 2
 	)
 	_connector_label.no_depth_test = true
+
+
+func _target_flex_label() -> String:
+	match target_id:
+		"charging_port":
+			return "PUERTO"
+		"camera":
+			return "CÁMARA"
+		"button":
+			return "BOTÓN"
+		"speaker":
+			return "ALTAVOZ"
+	return "FLEX"
+
+
+func _build_screwdriver() -> void:
+	var handle_mat := ProcTextures.make_color_material(Color(0.28, 0.12, 0.06))
+	var grip_mat := ProcTextures.make_color_material(Color(0.06, 0.06, 0.055))
+	var metal := ProcTextures.make_color_material(
+		Color(0.58, 0.60, 0.54), Color(0.2, 0.22, 0.2), 0.2
+	)
+	_screwdriver = Node3D.new()
+	_screwdriver.name = "Screwdriver"
+	_screwdriver.visible = false
+	add_child(_screwdriver)
+	PropKit.cylinder(_screwdriver, 0.018, 0.055, Vector3(0, 0.028, 0), handle_mat, Vector3.ZERO, 8)
+	for index in 3:
+		PropKit.cylinder(
+			_screwdriver,
+			0.019,
+			0.005,
+			Vector3(0, 0.01 + index * 0.016, 0),
+			grip_mat,
+			Vector3.ZERO,
+			8
+		)
+	PropKit.cylinder(_screwdriver, 0.006, 0.085, Vector3(0, -0.03, 0), metal, Vector3.ZERO, 6)
+	PropKit.cone(_screwdriver, 0.006, 0.0015, 0.025, Vector3(0, -0.085, 0), metal, Vector3.ZERO, 6)
 
 
 func _build_gauges() -> void:
@@ -495,17 +664,41 @@ func _screw_at(local: Vector3) -> int:
 
 func _turn_screw(index: int) -> void:
 	var screw: Dictionary = _screws[index]
-	if bool(screw["removed"]) or bool(screw["animating"]):
+	if bool(screw["removed"]) or bool(screw["animating"]) or _tool_busy:
 		return
 	screw["turns"] = int(screw["turns"]) + 1
 	screw["animating"] = true
+	_tool_busy = true
 	var node: Node3D = screw["node"]
+	var position: Vector3 = screw["position"]
 	_play_sound("screw")
-	var tween := create_tween()
-	tween.tween_property(node, "rotation_degrees:y", node.rotation_degrees.y - 90.0, 0.13)
-	tween.tween_callback(func() -> void: screw["animating"] = false)
+	if _screwdriver_tween != null and _screwdriver_tween.is_valid():
+		_screwdriver_tween.kill()
+	_screwdriver.visible = true
+	_screwdriver.position = Vector3(position.x, 0.15, position.z)
+	_screwdriver.rotation_degrees.y = 0.0
+	_screwdriver_tween = create_tween()
+	_screwdriver_tween.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_screwdriver_tween.tween_property(_screwdriver, "position:y", 0.135, 0.12)
+	_screwdriver_tween.tween_property(_screwdriver, "rotation_degrees:y", -270.0, 0.38)
+	_screwdriver_tween.parallel().tween_property(
+		node, "rotation_degrees:y", node.rotation_degrees.y - 270.0, 0.38
+	)
+	_screwdriver_tween.chain().tween_property(_screwdriver, "position:y", 0.18, 0.12)
+	_screwdriver_tween.chain().tween_callback(_on_screwdriver_done.bind(index))
 	if int(screw["turns"]) >= int(screw["required"]):
-		_remove_screw(index)
+		screw["pending_remove"] = true
+
+
+func _on_screwdriver_done(index: int) -> void:
+	_tool_busy = false
+	_screwdriver.visible = false
+	if index >= 0 and index < _screws.size():
+		var screw: Dictionary = _screws[index]
+		screw["animating"] = false
+		if bool(screw.get("pending_remove", false)):
+			screw["pending_remove"] = false
+			_remove_screw(index)
 
 
 func _remove_screw(index: int) -> void:
@@ -551,8 +744,9 @@ func _open_cover() -> void:
 	_internals.visible = true
 	_connector.visible = true
 	_connector_label.visible = true
-	_set_title("TAPA FUERA · FLEX", "ARRASTRA EL CONECTOR HACIA LA DERECHA")
-	_set_detail("FLEX", Color(0.55, 1.0, 0.6))
+	var flex_label := _target_flex_label()
+	_set_title("TAPA FUERA · %s" % flex_label, "ARRASTRA EL CONECTOR HACIA LA DERECHA")
+	_set_detail(flex_label, Color(0.55, 1.0, 0.6))
 	_play_sound("success")
 	var tween := create_tween()
 	tween.set_parallel(true)
@@ -580,8 +774,9 @@ func _complete_connector() -> void:
 	tween.set_parallel(true)
 	tween.tween_property(_connector, "position", Vector3(_connector_end + 0.09, 0.07, 0.1), 0.5)
 	tween.tween_property(_connector, "rotation_degrees", Vector3(0, 35, 8), 0.5)
-	tween.tween_property(_battery_mesh, "position:y", 0.048, 0.6)
-	tween.tween_property(_battery_mesh, "rotation_degrees:z", 4.0, 0.6)
+	if _target_module != null:
+		tween.tween_property(_target_module, "position:y", _target_module.position.y + 0.012, 0.6)
+		tween.tween_property(_target_module, "rotation_degrees:z", 4.0, 0.6)
 	tween.tween_property(_result_label, "scale", Vector3.ONE, 0.3)
 	tween.set_parallel(false)
 	tween.tween_interval(0.3)
@@ -680,4 +875,5 @@ func debug_preview() -> void:
 	_hold_bar.visible = true
 	_warning_label.text = ""
 	_update_hold_bar(_screws[2], _hold / _stuck_required)
+	_turn_screw(0)
 	set_process(false)

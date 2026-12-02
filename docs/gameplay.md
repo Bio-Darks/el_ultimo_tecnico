@@ -83,6 +83,8 @@ Cada cliente tiene un arquetipo y una paciencia que se gasta por acción:
 - Si la paciencia llega a 0 antes de reparar, el cliente se marcha: -5 reputación y racha a cero.
 - Si llega a 0 después de reparar, puedes entregar, pero sin propina y con peor reseña.
 
+La paciencia también cambia la cara del cliente. `ClientPresence` calcula tensión con la paciencia y la presión del edificio; cada arquetipo tiene un umbral distinto y puede llegar a `calm`, `tense`, `uncanny` o `horror`. El Rival es el más propenso; los clientes normales, los menos. El horror no es el estado por defecto: depende de cómo los trates.
+
 Decisiones de cliente:
 
 - **La Influencer** puede grabar: +1 reputación al permitirlo, +2 al entregar, pero los fallos restan más.
@@ -118,8 +120,11 @@ El ticket avisa: “CLIENTE EXIGENTE · confirma con 2 pruebas o sustitución”
 Al confirmar la pieza, el juego enfoca el teléfono y lanza un minijuego 3D:
 
 1. **Despegar pantalla**: aplicar calor, mantener la zona verde, arrastrar la púa por la junta y evitar quemar el panel. Humo, brillo y la pantalla se levanta.
-2. **Tornillos/conector**: girar tornillos, mantener el atascado, levantar la tapa y arrastrar el conector. Chispas y clip.
+2. **Tornillos/conector**: girar tornillos, mantener el atascado, levantar la tapa y arrastrar el conector. El módulo cambia según la avería: batería, puerto, cámara, botón o altavoz. Chispas y clip.
 3. **Limpiar placa**: arrastrar el cepillo sobre la corrosión, evitar el chip frágil y dejar la placa limpia.
+4. **Resoldar pad**: calentar el pad, mantener el verde y arrastrar el estaño por la unión sin quemar el componente vecino.
+
+Durante algunas reparaciones el taller se rompe: la pantalla se enciende con una foto, se va la luz o aparece un susurro. Son sustos ambientales: no cambian la puntuación, pero sí la tensión.
 
 La HUD muestra tiempo, progreso, daño, calor, ruta y causa secundaria. La puntuación:
 
@@ -178,13 +183,14 @@ Contratos semanales:
 ## 12. Contenido actual
 
 - 1 dispositivo ficticio: Nova 7.
-- 4 averías: pantalla, batería, puerto de carga y oxidación.
-- 11 casos con 11 clientes; varios son exigentes y tres tienen arquetipo propio.
+- 8 averías: pantalla, batería, puerto, oxidación, altavoz, cámara, botón y soldadura fría.
+- 15 casos con 11 clientes; varios son exigentes y tres tienen arquetipo propio.
 - 3 rutas por avería y 1 causa secundaria por avería.
+- 4 minijuegos 3D: calor/púa, tornillos/conector, limpieza y soldadura.
 - 3 herramientas de tienda + 4 desbloqueos meta.
 - 8 eventos.
 - 4 semanas de campaña; 3 días por semana.
-- 75 pruebas de core/contenido.
+- 91 pruebas de core/contenido.
 
 ## 13. Deuda de diseño
 

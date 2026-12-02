@@ -24,6 +24,11 @@ func _initialize() -> void:
 	if not session.state.queue.is_empty():
 		session.select_case(session.state.queue[0])
 		await _wait_frames(3)
+		await _wait_seconds(0.9)
+		_save("res://screenshots/client_arrival.png")
+		await _wait_seconds(1.2)
+		_save("res://screenshots/client_device.png")
+		await _wait_seconds(1.2)
 		_save("res://screenshots/game_ticket.png")
 
 	session.close_day()

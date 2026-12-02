@@ -4,7 +4,7 @@
 
 Juego 3D con cámara fija en primera persona, estética PS1 y terminal CRT. Godot 4.7.2, GDScript y renderer GL Compatibility. La lógica está separada de la presentación: `src/core` se prueba sin abrir una ventana y el mundo 3D consume el estado de la run.
 
-La v0.4 es jugable de principio a fin: run de 3 días, plan de reparación con rutas y causas secundarias, clientes con paciencia, campaña de 4 semanas, 8 eventos y menú CRT interactivo. La pantalla de gestión del taller sigue siendo un overlay CRT; llevarla entera al monitor es la deuda principal de la v0.5.
+La v0.4.1 es jugable de principio a fin: run de 3 días, plan de reparación con rutas y causas secundarias, reparaciones contextuales, clientes procedurales con cara y horror por tensión, campaña de 4 semanas, 8 eventos y menú CRT interactivo. La pantalla de gestión del taller sigue siendo un overlay CRT; llevarla entera al monitor es la deuda principal de la v0.5.
 
 ## 2. Capas
 
@@ -29,6 +29,7 @@ La v0.4 es jugable de principio a fin: run de 3 días, plan de reparación con r
 - `Repair`: dificultad base, herramientas, resultado, fiabilidad efectiva y `perfect`.
 - `Rewards`: propinas, rachas, estrellas, reclamaciones, paciencia y frases de reseña.
 - `Campaign`: contratos, nota S/A/B/C, Fama, hitos y desbloqueos.
+- `ClientLooks` y `ClientPresence`: perfiles visuales y tensión/horror de los clientes.
 - `Economy`: costes, ingresos, alquiler semanal, gastos y quiebra.
 - `CaseSelector`: reparto determinista.
 - `ContentDB`: modelos de dispositivo, averías, piezas, clientes, casos, herramientas, rutas, complicaciones y eventos.
@@ -66,6 +67,9 @@ Main (Node3D)
 - `HeatPry3D`: calor, púa, zona verde, daño, humo y pantalla que se levanta.
 - `ScrewsConnector3D`: tornillos, tornillo atascado, tapa y conector.
 - `Cleaning3D`: placa, cepillo, corrosión y chip frágil.
+- `SolderJoint3D`: pads, estaño, calor, componente frágil y resoldadura.
+
+`ScrewsConnector3D` construye el módulo de la avería (batería, puerto, cámara, botón o altavoz) y cambia la etiqueta del flex. `ClientBody`/`ClientFace` construyen el cliente procedural con cara texturizada; `ClientActor` camina, deja el dispositivo, espera y se marcha. `BenchWorld` lo orquesta con la cámara `client_beat`, el horror por tensión y los sustos de reparación.
 
 La ruta y la causa secundaria añaden `precision`, que estrecha la zona verde, reduce el radio del cepillo o exige más tornillos/tiempo. El integrador oculta la pantalla de taller, muestra la `MinigameHud`, llama a `GameSession.finish_repair(score)` al terminar y restaura el banco. El fallback 2D se conserva como red de seguridad.
 
@@ -73,7 +77,8 @@ La ruta y la causa secundaria añaden `precision`, que estrecha la zona verde, r
 
 - `UiTheme`: fósforo verde, paneles semitransparentes, tipografía monoespaciada.
 - `CrtMenu`: menú real dentro del `SubViewport` del monitor: nueva partida, continuar, ayuda, campaña, Fama, contrato y próximo hito.
-- `CrtDisplay`: el `SubViewport` (640×480) se proyecta sobre el quad del monitor con shader de scanlines/curvatura. `screen_uv_from_screen` convierte un clic del mundo 3D en coordenadas del viewport; `push_pointer` reenvía el evento al `SubViewport`.
+- `CrtDisplay`: el `SubViewport` (1280×960) se proyecta sobre el quad del monitor con shader de scanlines/curvatura. `screen_uv_from_screen` convierte un clic del mundo 3D en coordenadas del viewport; `push_pointer` reenvía el evento al `SubViewport`. La UI lógica se escala 2× para conservar tamaño y ganar nitidez.
+- `Main._set_terminal_postprocess`: al enfocar el terminal sube `virtual_resolution` a 1280×720 y baja dither/scanlines; al volver al taller restaura el look PS1.
 - `Main._unhandled_input`: cuando el terminal está activo, proyecta ratón/teclado al monitor y marca el evento como consumido.
 - `GameScreen`: HUD superior, ticket/cola, paciencia, lecturas, tablero de hipótesis, ruta, pieza, causa secundaria y acciones.
 - `DayEndScreen`: resumen del día, evento con efectos, campaña y tienda.
@@ -112,12 +117,15 @@ La ruta y la causa secundaria añaden `precision`, que estrecha la zona verde, r
 
 ## 8. Pruebas
 
-- **75 pruebas** de core/contenido con gdUnit4 6.2.3.
+- **91 pruebas** de core/contenido con gdUnit4 6.2.3.
 - `smoke_run.gd`: run completa de 3 días con rutas y recompensas.
 - `smoke_ui.gd`: flujo de UI con botones reales y ruta 3D.
 - `smoke_crt_input.gd`: proyección de un clic del mundo 3D al `SubViewport` y arranque de run.
 - `smoke_minigames.gd`: minijuegos (2D de fallback).
-- `smoke_minigames_3d.gd`: los tres minijuegos 3D con modificadores de precisión.
+- `smoke_minigames_3d.gd`: los cuatro minijuegos 3D con modificadores de precisión.
+- `smoke_new_faults.gd`: altavoz, cámara, botón y soldadura por la lógica de sesión.
+- `smoke_horror.gd`: foto, apagón y susurro forzados.
+- `test_client_looks.gd` y `test_client_presence.gd`: perfiles y tensión de clientes.
 - `smoke_resume.gd`: guardado/reanudación.
 - `capture_3d.gd`, `capture_screens.gd`: capturas.
 - `scripts/test.ps1` ejecuta la suite.
@@ -170,3 +178,4 @@ La ruta y la causa secundaria añaden `precision`, que estrecha la zona verde, r
 - [ADR 0005 — Diagnóstico por evidencias y recompensas](decisions/0005-diagnostico-y-recompensas.md)
 - [ADR 0006 — Reparaciones por decisiones, clientes y campaña](decisions/0006-reparaciones-clientes-y-campana.md)
 - [ADR 0007 — CRT SubViewport interactivo](decisions/0007-crt-terminal-interactiva.md)
+- [ADR 0008 — Clientes procedurales con cara y horror por tensión](decisions/0008-clientes-caras-y-horror.md)

@@ -601,7 +601,17 @@ func _build_right() -> void:
 			if tested:
 				text = "✓ %s" % str(test_def["name"])
 			else:
-				text = "%s · %d min" % [str(test_def["name"]), int(test_def["cost"])]
+				var patience_cost := Patience.drain(
+					test_id, str(state.active_case.get("client_archetype", "normal"))
+				)
+				text = (
+					"%s · %d min · paciencia -%d"
+					% [
+						str(test_def["name"]),
+						int(test_def["cost"]),
+						patience_cost,
+					]
+				)
 				if cash_cost > 0:
 					text += " · $%d" % cash_cost
 			var button := UiTheme.button(text, 42)
@@ -692,7 +702,12 @@ func _build_right() -> void:
 				)
 			)
 		_section_header("4 · PIEZA")
-		_actions_box.add_child(UiTheme.muted("Precio · fiabilidad · margen"))
+		var part_patience := Patience.drain(
+			"part", str(state.active_case.get("client_archetype", "normal"))
+		)
+		_actions_box.add_child(
+			UiTheme.muted("Precio · fiabilidad · margen tras ruta · paciencia -%d" % part_patience)
+		)
 		for part in GameSession.content.get_part_options(fault.part_id):
 			var cost := Economy.part_cost(part, state)
 			var profit := Economy.case_profit(case_model, part, state)
@@ -730,7 +745,12 @@ func _build_right() -> void:
 		_actions_box.add_child(_status_panel("✗ REPARACIÓN FALLIDA", UiTheme.RED))
 	else:
 		_section_header("5 · REPARACIÓN")
-		var start := UiTheme.primary_button("EMPEZAR REPARACIÓN", 52)
+		var repair_patience := Patience.drain(
+			"repair", str(state.active_case.get("client_archetype", "normal"))
+		)
+		var start := UiTheme.primary_button(
+			"EMPEZAR REPARACIÓN · paciencia -%d" % repair_patience, 52
+		)
 		start.pressed.connect(func() -> void: GameSession.start_repair())
 		_actions_box.add_child(start)
 		_actions_box.add_child(UiTheme.muted("El minijuego no avanza el reloj hasta que termina."))
@@ -804,27 +824,20 @@ func _route_card(route: RepairRouteModel) -> Control:
 	card.add_child(box)
 	box.add_child(UiTheme.single_label(route.name.to_upper(), 12, UiTheme.INK))
 	box.add_child(UiTheme.label(route.description, 10, UiTheme.BROWN))
-	(
-		box
-		. add_child(
-			(
-				UiTheme
-				. label(
-					(
-						"$%d · %d min · riesgo %d%% · precisión %+d"
-						% [
-							route.cost,
-							route.time,
-							int(round(route.risk * 100.0)),
-							int(round(route.precision * 100.0)),
-						]
-					),
-					10,
-					UiTheme.INK_SOFT
-				)
-			)
-		)
+	var patience_cost := Patience.drain(
+		"route", str(state.active_case.get("client_archetype", "normal"))
 	)
+	var detail := (
+		"$%d · %d min · paciencia -%d · riesgo %d%% · precisión %+d"
+		% [
+			route.cost,
+			route.time,
+			patience_cost,
+			int(round(route.risk * 100.0)),
+			int(round(route.precision * 100.0)),
+		]
+	)
+	box.add_child(UiTheme.label(detail, 10, UiTheme.INK_SOFT))
 	if not available:
 		box.add_child(
 			UiTheme.label(

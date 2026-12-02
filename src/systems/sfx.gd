@@ -31,6 +31,7 @@ func _ready() -> void:
 	_streams["glitch"] = _make_glitch()
 	_streams["perfect"] = _make_sequence([660.0, 990.0, 1320.0, 1760.0], 0.09, 0.30)
 	_streams["knock"] = _make_knock()
+	_streams["whisper"] = _make_whisper()
 
 
 func play(sound_name: String) -> void:
@@ -149,6 +150,27 @@ func _make_knock() -> AudioStreamWAV:
 		var envelope := exp(-t * 22.0)
 		var value := sin(TAU * 110.0 * t) * 0.35 * envelope
 		value += sin(TAU * 180.0 * t) * 0.18 * envelope
+		var sample := int(clampf(value, -1.0, 1.0) * 32767.0)
+		data.encode_s16(i * 2, sample)
+	return _stream_from_data(data)
+
+
+func _make_whisper() -> AudioStreamWAV:
+	var duration := 1.4
+	var sample_count := int(duration * SAMPLE_RATE)
+	var data := PackedByteArray()
+	data.resize(sample_count * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 909
+	var held := 0.0
+	for i in sample_count:
+		var t := float(i) / SAMPLE_RATE
+		if i % 180 == 0:
+			held = rng.randf_range(-1.0, 1.0)
+		var envelope := sin(PI * clampf(t / duration, 0.0, 1.0))
+		var breath := held * (0.08 + 0.05 * sin(TAU * 1.7 * t))
+		var voice := sin(TAU * 92.0 * t + sin(TAU * 3.1 * t)) * 0.025
+		var value := (breath + voice) * envelope
 		var sample := int(clampf(value, -1.0, 1.0) * 32767.0)
 		data.encode_s16(i * 2, sample)
 	return _stream_from_data(data)

@@ -2,7 +2,7 @@ shader_type spatial;
 
 render_mode unshaded, cull_back, shadows_disabled;
 
-uniform sampler2D terminal_texture : source_color, filter_nearest;
+uniform sampler2D terminal_texture : source_color, filter_linear;
 uniform vec3 phosphor_tint : source_color = vec3(0.72, 1.0, 0.78);
 uniform float scanline_strength = 0.30;
 uniform float flicker : hint_range(0.0, 1.0) = 0.0;
@@ -30,11 +30,11 @@ void fragment() {
 		float scan = 1.0 - scanline_strength * (0.5 + 0.5 * sin(uv.y * 230.0));
 		float band = smoothstep(0.94, 1.0, fract(uv.y * 5.0 - TIME * 0.09));
 		float vignette = smoothstep(1.0, 0.42, distance(uv, vec2(0.5)));
-		col *= scan * mix(0.55, 1.0, vignette);
+		col *= scan * mix(0.72, 1.0, vignette);
 		col += band * 0.02 * phosphor_tint;
 		col *= 1.0 - flicker * 0.55;
 		col += (hash12(uv * 512.0 + TIME) - 0.5) * 0.018;
 		ALBEDO = col;
-		EMISSION = col * 3.0;
+		EMISSION = col * 3.6;
 	}
 }

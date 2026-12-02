@@ -72,6 +72,7 @@ func _open_case() -> bool:
 		return _fail("No se encontró ACEPTAR ENCARGO.")
 	button.pressed.emit()
 	await _wait_frames(3)
+	await _wait_seconds(3.2)
 	if _session.active_case_model() == null:
 		return _fail("El encargo no se abrió.")
 	return true
@@ -226,6 +227,10 @@ func _find_minigame(node: Node) -> Node:
 func _wait_frames(count: int) -> void:
 	for _i in count:
 		await process_frame
+
+
+func _wait_seconds(seconds: float) -> void:
+	await create_timer(seconds).timeout
 
 
 func _fail(message: String) -> bool:

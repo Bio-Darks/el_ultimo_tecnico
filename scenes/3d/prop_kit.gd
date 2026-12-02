@@ -79,6 +79,38 @@ static func quad(
 	return mesh_instance(parent, mesh, position, material, rotation_degrees)
 
 
+## Quad con UV explícitas: v=0 arriba, v=1 abajo. Se usa para caras y
+## detalles que deben alinearse píxel a píxel con una textura.
+static func uv_quad(
+	parent: Node3D,
+	size: Vector2,
+	position: Vector3,
+	material: Material,
+	rotation_degrees: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
+	var half := size * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var points := [
+		Vector3(-half.x, -half.y, 0.0),
+		Vector3(half.x, -half.y, 0.0),
+		Vector3(half.x, half.y, 0.0),
+		Vector3(-half.x, half.y, 0.0),
+	]
+	var uvs := [
+		Vector2(0.0, 1.0),
+		Vector2(1.0, 1.0),
+		Vector2(1.0, 0.0),
+		Vector2(0.0, 0.0),
+	]
+	for index in [0, 2, 1, 0, 3, 2]:
+		st.set_normal(Vector3(0.0, 0.0, 1.0))
+		st.set_uv(uvs[index])
+		st.add_vertex(points[index])
+	var mesh := st.commit()
+	return mesh_instance(parent, mesh, position, material, rotation_degrees)
+
+
 static func sphere(
 	parent: Node3D,
 	radius: float,

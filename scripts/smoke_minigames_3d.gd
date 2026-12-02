@@ -1,7 +1,7 @@
 extends SceneTree
 
-## Herramienta de desarrollo: arranca los tres minijuegos 3D con precisión
-## extra (ruta + causa secundaria) y comprueba que publican estado.
+## Herramienta de desarrollo: arranca los minijuegos 3D con precisión extra
+## y comprueba que cada avería construye su módulo contextual.
 ## Uso: godot --headless --path . -s scripts/smoke_minigames_3d.gd
 
 const MODIFIERS := {
@@ -9,6 +9,17 @@ const MODIFIERS := {
 	"route_name": "Ruta de prueba",
 	"complication_name": "Causa de prueba",
 }
+
+const SCENARIOS := [
+	{"id": "heat_pry", "fault": "screen", "target": "screen"},
+	{"id": "screws_connector", "fault": "battery", "target": "battery"},
+	{"id": "screws_connector", "fault": "port", "target": "charging_port"},
+	{"id": "screws_connector", "fault": "camera", "target": "camera"},
+	{"id": "screws_connector", "fault": "button", "target": "button"},
+	{"id": "screws_connector", "fault": "speaker", "target": "speaker"},
+	{"id": "cleaning", "fault": "oxidation", "target": "board"},
+	{"id": "solder_joint", "fault": "solder", "target": "board"},
+]
 
 
 func _initialize() -> void:
@@ -21,17 +32,21 @@ func _initialize() -> void:
 		_fail("No se encontró BenchWorld.")
 		return
 	var results := {}
-	for minigame_id in ["heat_pry", "screws_connector", "cleaning"]:
-		var game: Node3D = bench.start_minigame(minigame_id, 0.72, 0.2, MODIFIERS)
+	for scenario in SCENARIOS:
+		var minigame_id := str(scenario["id"])
+		var modifiers := MODIFIERS.duplicate(true)
+		modifiers["fault_id"] = str(scenario["fault"])
+		modifiers["target"] = str(scenario["target"])
+		var game: Node3D = bench.start_minigame(minigame_id, 0.72, 0.2, modifiers)
 		await _wait_frames(6)
 		if game == null or not game.has_method("get_status"):
-			_fail("El minijuego %s no arrancó." % minigame_id)
+			_fail("El minijuego %s (%s) no arrancó." % [minigame_id, modifiers["target"]])
 			return
 		var status: Dictionary = game.get_status()
 		if not status.has("timer") or not status.has("progress"):
-			_fail("El minijuego %s no publica estado." % minigame_id)
+			_fail("El minijuego %s (%s) no publica estado." % [minigame_id, modifiers["target"]])
 			return
-		results[minigame_id] = status
+		results["%s_%s" % [minigame_id, modifiers["target"]]] = status.get("target", minigame_id)
 		bench.stop_minigame()
 		await _wait_frames(3)
 	print("MINIGAMES_3D_OK=%s" % JSON.stringify(results))

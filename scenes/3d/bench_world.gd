@@ -12,6 +12,7 @@ const RAIN_SHADER := preload("res://scenes/3d/shaders/rain_window.gdshader")
 const HEAT_PRY_SCRIPT := preload("res://scenes/3d/minigames/heat_pry_3d.gd")
 const SCREWS_SCRIPT := preload("res://scenes/3d/minigames/screws_connector_3d.gd")
 const CLEANING_SCRIPT := preload("res://scenes/3d/minigames/cleaning_3d.gd")
+const SOLDER_SCRIPT := preload("res://scenes/3d/minigames/solder_joint_3d.gd")
 const BENCH_CAMERA_POS := Vector3(0.0, 1.10, -0.18)
 const BENCH_CAMERA_TARGET := Vector3(0.0, 0.86, -0.70)
 const PHONE_CAMERA_POS := Vector3(0.0, 1.32, -0.22)
@@ -32,16 +33,24 @@ var target_screen: Node3D
 var target_battery: Node3D
 var target_port: Node3D
 var target_board: Node3D
+var target_speaker: Node3D
+var target_camera: Node3D
+var target_button: Node3D
 
 var camera: Camera3D
 var crt_display: CrtDisplay
-var client_shadow: Node3D
+var client_shadow: ClientActor
 
-var _client_label: Label3D
-var _client_quote: Label3D
 var _client_light: OmniLight3D
+var _client_key_light: SpotLight3D
 var _upgrade_props: Dictionary = {}
-var _client_tween: Tween
+var _client_departing := false
+var _waiting_client_id := ""
+var _horror_token := 0
+var _horror_sprite: Sprite3D
+var _horror_label: Label3D
+var _horror_tween: Tween
+var _blackout := false
 
 var _phone_root: Node3D
 var _cover_root: Node3D
@@ -81,6 +90,7 @@ func _ready() -> void:
 	_build_client_presence()
 	_build_lights()
 	_build_effects()
+	_build_horror_overlay()
 	_build_camera()
 	_build_auto_stop_timer()
 	set_case(null, null)
@@ -101,7 +111,10 @@ func _process(delta: float) -> void:
 
 func set_case(_case_model: CaseModel, fault: FaultModel) -> void:
 	var is_screen := fault == null or fault.part_id == "screen"
-	var cover_off := fault != null and (fault.id == "battery" or fault.id == "oxidation")
+	var cover_off := (
+		fault != null
+		and fault.id in ["battery", "oxidation", "camera", "speaker", "button", "solder"]
+	)
 	phone_screen.visible = is_screen
 	phone_back.visible = not is_screen
 	_cover_root.visible = not cover_off
@@ -115,7 +128,10 @@ func set_case(_case_model: CaseModel, fault: FaultModel) -> void:
 	_set_target_visible(target_screen, fault != null and fault.id == "screen")
 	_set_target_visible(target_battery, fault != null and fault.id == "battery")
 	_set_target_visible(target_port, fault != null and fault.id == "port")
-	_set_target_visible(target_board, fault != null and fault.id == "oxidation")
+	_set_target_visible(target_board, fault != null and fault.id in ["oxidation", "solder"])
+	_set_target_visible(target_speaker, fault != null and fault.id == "speaker")
+	_set_target_visible(target_camera, fault != null and fault.id == "camera")
+	_set_target_visible(target_button, fault != null and fault.id == "button")
 
 	if is_screen:
 		_screen_root.visible = true
@@ -125,50 +141,92 @@ func set_waiting_client(client: ClientModel) -> void:
 	if client_shadow == null:
 		return
 	var waiting := client != null
-	client_shadow.visible = waiting
 	if _client_light != null:
-		_client_light.light_energy = 0.65 if waiting else 0.0
+		_client_light.light_energy = 0.32 if waiting else 0.0
+	if _client_key_light != null:
+		_client_key_light.light_energy = 1.1 if waiting else 0.0
 	if not waiting:
+		_waiting_client_id = ""
+		if not _client_departing:
+			client_shadow.hide()
 		return
-	if _client_label != null:
-		_client_label.text = "%s\n%s" % [client.name.to_upper(), client.tag.to_upper()]
-	if _client_quote != null:
-		_client_quote.text = "«%s»" % client.quote
-		_client_quote.modulate.a = 0.0
-		var quote_tween := create_tween()
-		quote_tween.tween_property(_client_quote, "modulate:a", 0.85, 0.35)
+	if client.id == _waiting_client_id and client_shadow.visible:
+		return
+	_waiting_client_id = client.id
+	client_shadow.setup(client)
+	client_shadow.place_at_waiting()
+
+
+func play_client_horror(seconds: float = 0.9) -> void:
+	if client_shadow == null or not client_shadow.visible:
+		return
+	client_shadow.play_horror(seconds)
+	if crt_display != null:
+		crt_display.pulse_glitch(0.55)
 
 
 func play_client_arrival(client: ClientModel) -> void:
-	set_waiting_client(client)
-	if client_shadow == null:
+	if client_shadow == null or client == null:
 		return
-	if _client_tween != null and _client_tween.is_valid():
-		_client_tween.kill()
-	client_shadow.scale = Vector3(0.92, 0.92, 0.92)
-	client_shadow.position.y = 0.02
-	_client_tween = create_tween()
-	_client_tween.set_parallel(true)
-	_client_tween.tween_property(client_shadow, "scale", Vector3.ONE, 0.32).set_trans(
-		Tween.TRANS_BACK
-	)
-	_client_tween.tween_property(client_shadow, "position:y", 0.0, 0.32)
+	_client_departing = false
+	_waiting_client_id = client.id
+	client_shadow.setup(client)
+	client_shadow.walk_in()
+	_phone_root.visible = false
+	if not client_shadow.device_placed.is_connected(_reveal_phone):
+		client_shadow.device_placed.connect(_reveal_phone)
+	if _client_light != null:
+		_client_light.light_energy = 0.38
+	if _client_key_light != null:
+		_client_key_light.light_energy = 1.35
 	if crt_display != null:
 		crt_display.pulse_glitch(0.55)
 	var sfx := get_node_or_null("/root/Sfx")
 	if sfx != null:
 		sfx.play("knock")
-	PropKit.floating_text(self, "TOC TOC", Color(1.0, 0.55, 0.3), Vector3(0.55, 1.35, -1.5), 18)
+	PropKit.floating_text(self, "TOC TOC", Color(1.0, 0.55, 0.3), Vector3(0.9, 1.45, -1.7), 18)
+
+
+func play_client_departure() -> void:
+	if client_shadow == null or not client_shadow.visible:
+		return
+	_client_departing = true
+	client_shadow.walk_out()
+	if _client_light != null:
+		_client_light.light_energy = 0.0
+	if _client_key_light != null:
+		_client_key_light.light_energy = 0.0
+	get_tree().create_timer(1.7).timeout.connect(_finish_client_departure)
+
+
+func _finish_client_departure() -> void:
+	if not _client_departing:
+		return
+	_client_departing = false
+	if client_shadow != null:
+		client_shadow.hide()
+	_waiting_client_id = ""
 
 
 func play_client_bark(text: String) -> void:
 	if text == "":
 		return
-	if _client_quote != null:
-		_client_quote.text = "«%s»" % text
-		_client_quote.modulate.a = 1.0
+	var origin := Vector3(0.35, 1.9, -1.35)
+	if client_shadow != null and client_shadow.visible:
+		origin = client_shadow.global_position + Vector3(0, 1.9, 0)
+		client_shadow.play_bark(text)
+	PropKit.floating_text(self, text, Color(1.0, 0.78, 0.5), origin, 14)
 	if crt_display != null:
 		crt_display.pulse_glitch(0.3)
+
+
+func _reveal_phone() -> void:
+	_phone_root.visible = true
+
+
+func set_client_tension(value: float) -> void:
+	if client_shadow != null:
+		client_shadow.set_tension(value)
 
 
 func set_upgrades(upgrades: Array[String]) -> void:
@@ -190,6 +248,14 @@ func focus_crt(animated: bool = true) -> void:
 	_focus("crt", animated)
 
 
+func focus_client_beat(animated: bool = true) -> void:
+	_focus("client_beat", animated)
+
+
+func focus_client_face(animated: bool = true) -> void:
+	_focus("client_face", animated)
+
+
 func start_minigame(
 	minigame_id: String, difficulty: float, tool_bonus: float, modifiers: Dictionary = {}
 ) -> Node3D:
@@ -205,6 +271,8 @@ func start_minigame(
 		script = SCREWS_SCRIPT
 	elif minigame_id == "cleaning":
 		script = CLEANING_SCRIPT
+	elif minigame_id == "solder_joint":
+		script = SOLDER_SCRIPT
 	var game := script.new() as Node3D
 	game.name = "RepairMinigame3D"
 	game.position = WORK_ANCHOR + Vector3(0.0, 0.004, 0.0)
@@ -216,10 +284,13 @@ func start_minigame(
 	_minigame = game
 	if game.has_method("start"):
 		game.start()
+	_schedule_horror_event(modifiers)
 	return game
 
 
 func stop_minigame() -> void:
+	_horror_token += 1
+	_clear_horror()
 	_auto_stop_timer.stop()
 	if _minigame != null and is_instance_valid(_minigame):
 		if (
@@ -654,6 +725,40 @@ func _build_phone_back_face() -> void:
 		patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_corrosion_root.visible = false
 
+	var grille := ProcTextures.make_color_material(Color(0.02, 0.022, 0.02))
+	for index in 5:
+		PropKit.box(
+			phone_back,
+			Vector3(0.008, 0.002, 0.038),
+			Vector3(0.02 + index * 0.012, 0.0305, 0.12),
+			grille
+		)
+	PropKit.box(
+		phone_back,
+		Vector3(0.085, 0.003, 0.055),
+		Vector3(0.04, 0.0285, 0.12),
+		ProcTextures.make_color_material(Color(0.10, 0.11, 0.10))
+	)
+	var camera_lens := ProcTextures.make_color_material(
+		Color(0.04, 0.09, 0.12), Color(0.12, 0.35, 0.45), 0.7, true
+	)
+	PropKit.torus(
+		phone_back,
+		0.016,
+		0.022,
+		Vector3(-0.052, 0.032, -0.122),
+		ProcTextures.make_material("metal", 451, Color(0.55, 0.56, 0.50)),
+		Vector3(90, 0, 0)
+	)
+	PropKit.cylinder(
+		phone_back, 0.015, 0.003, Vector3(-0.052, 0.033, -0.122), camera_lens, Vector3.ZERO, 10
+	)
+	PropKit.box(
+		phone_back,
+		Vector3(0.018, 0.004, 0.07),
+		Vector3(0.098, 0.031, -0.05),
+		ProcTextures.make_color_material(Color(0.10, 0.12, 0.10))
+	)
 	target_battery = TargetMarkers.make_target(
 		phone_back, Vector2(0.13, 0.15), Vector3(0.0, 0.04, -0.055)
 	)
@@ -663,9 +768,21 @@ func _build_phone_back_face() -> void:
 	target_board = TargetMarkers.make_target(
 		phone_back, Vector2(0.15, 0.1), Vector3(0.0, 0.036, 0.075)
 	)
+	target_speaker = TargetMarkers.make_target(
+		phone_back, Vector2(0.09, 0.055), Vector3(0.05, 0.042, 0.12)
+	)
+	target_camera = TargetMarkers.make_target(
+		phone_back, Vector2(0.09, 0.075), Vector3(-0.052, 0.045, -0.12)
+	)
+	target_button = TargetMarkers.make_target(
+		phone_back, Vector2(0.035, 0.09), Vector3(0.098, 0.04, -0.05)
+	)
 	_track_target_arrow(target_battery)
 	_track_target_arrow(target_port)
 	_track_target_arrow(target_board)
+	_track_target_arrow(target_speaker)
+	_track_target_arrow(target_camera)
+	_track_target_arrow(target_button)
 	phone_back.visible = false
 
 
@@ -738,39 +855,29 @@ func _build_crt() -> void:
 
 
 func _build_client_presence() -> void:
-	client_shadow = Node3D.new()
+	client_shadow = ClientActor.new()
 	client_shadow.name = "WaitingClient"
-	client_shadow.position = Vector3(0.55, 0.0, -1.5)
-	client_shadow.rotation_degrees = Vector3(0, -10, 0)
 	add_child(client_shadow)
-	var shadow_mat := ProcTextures.make_color_material(
-		Color(0.018, 0.016, 0.014), Color(0.12, 0.02, 0.01), 0.08
-	)
-	var coat_mat := ProcTextures.make_color_material(
-		Color(0.025, 0.022, 0.019), Color(0.2, 0.03, 0.015), 0.12
-	)
-	PropKit.box(client_shadow, Vector3(0.34, 0.78, 0.2), Vector3(0, 0.98, 0), coat_mat)
-	PropKit.box(client_shadow, Vector3(0.4, 0.12, 0.22), Vector3(0, 1.36, 0), coat_mat)
-	PropKit.sphere(client_shadow, 0.11, Vector3(0, 1.53, 0), shadow_mat, 8, 5)
-	PropKit.box(client_shadow, Vector3(0.1, 0.78, 0.12), Vector3(-0.1, 0.39, 0), shadow_mat)
-	PropKit.box(client_shadow, Vector3(0.1, 0.78, 0.12), Vector3(0.1, 0.39, 0), shadow_mat)
-	PropKit.box(client_shadow, Vector3(0.12, 0.34, 0.12), Vector3(-0.24, 1.08, 0.03), coat_mat)
-	PropKit.box(client_shadow, Vector3(0.12, 0.34, 0.12), Vector3(0.24, 1.08, 0.03), coat_mat)
-	_client_label = PropKit.billboard_label(
-		client_shadow, "CLIENTE", Vector3(0, 1.82, 0), 15, Color(1.0, 0.62, 0.35), 0.0011, 2
-	)
-	_client_quote = PropKit.billboard_label(
-		client_shadow, "", Vector3(0, 1.68, 0), 9, Color(0.9, 0.82, 0.62), 0.0009, 2
-	)
 	_client_light = OmniLight3D.new()
 	_client_light.name = "ClientRim"
-	_client_light.position = Vector3(0.55, 1.15, -1.62)
-	_client_light.light_color = Color(0.9, 0.08, 0.03)
+	_client_light.position = Vector3(0.35, 1.15, -1.55)
+	_client_light.light_color = Color(0.85, 0.18, 0.08)
 	_client_light.light_energy = 0.0
-	_client_light.omni_range = 1.6
+	_client_light.omni_range = 1.4
 	_client_light.shadow_enabled = false
 	add_child(_client_light)
-	client_shadow.visible = false
+	_client_key_light = SpotLight3D.new()
+	_client_key_light.name = "ClientKey"
+	_client_key_light.position = Vector3(0.05, 1.85, 0.45)
+	_client_key_light.light_color = Color(0.82, 0.88, 0.95)
+	_client_key_light.light_energy = 0.0
+	_client_key_light.spot_range = 3.2
+	_client_key_light.spot_angle = 28.0
+	_client_key_light.spot_attenuation = 0.9
+	_client_key_light.shadow_enabled = false
+	add_child(_client_key_light)
+	_client_key_light.look_at(Vector3(0.35, 1.48, -1.35), Vector3.UP)
+	client_shadow.hide()
 	_build_upgrade_props()
 
 
@@ -923,6 +1030,117 @@ func _build_lights() -> void:
 	add_child(front_fill)
 
 
+func _build_horror_overlay() -> void:
+	_horror_sprite = Sprite3D.new()
+	_horror_sprite.name = "GhostPhoto"
+	_horror_sprite.texture = ProcTextures.ghost_photo()
+	_horror_sprite.pixel_size = 0.0045
+	_horror_sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_horror_sprite.no_depth_test = true
+	_horror_sprite.position = WORK_ANCHOR + Vector3(0.0, 0.28, 0.05)
+	_horror_sprite.visible = false
+	add_child(_horror_sprite)
+	_horror_label = PropKit.billboard_label(
+		self, "", WORK_ANCHOR + Vector3(0.0, 0.28, 0.02), 18, Color(0.9, 0.18, 0.12), 0.0012, 2
+	)
+	_horror_label.no_depth_test = true
+	_horror_label.visible = false
+
+
+func _schedule_horror_event(modifiers: Dictionary) -> void:
+	_horror_token += 1
+	var token := _horror_token
+	var fault_id := str(modifiers.get("fault_id", ""))
+	if fault_id not in ["screen", "camera", "speaker", "oxidation", "solder"]:
+		return
+	var delay := _rng.randf_range(3.2, 6.2)
+	await get_tree().create_timer(delay).timeout
+	if token != _horror_token or not _minigame_active:
+		return
+	if _rng.randf() > 0.65:
+		return
+	var roll := _rng.randf()
+	var kind := "whisper"
+	if fault_id in ["screen", "camera"]:
+		if roll < 0.6:
+			kind = "photo"
+		elif roll < 0.85:
+			kind = "blackout"
+	else:
+		if roll < 0.4:
+			kind = "whisper"
+		elif roll < 0.75:
+			kind = "blackout"
+		else:
+			kind = "photo"
+	_play_horror_event(kind)
+
+
+func _play_horror_event(kind: String) -> void:
+	var token := _horror_token
+	if _horror_tween != null and _horror_tween.is_valid():
+		_horror_tween.kill()
+	match kind:
+		"photo":
+			_horror_sprite.visible = true
+			_horror_sprite.modulate = Color(1, 1, 1, 0)
+			_horror_sprite.scale = Vector3.ONE * 0.72
+			_horror_tween = create_tween()
+			_horror_tween.tween_property(_horror_sprite, "modulate:a", 0.92, 0.12)
+			_horror_tween.parallel().tween_property(_horror_sprite, "scale", Vector3.ONE, 0.35)
+			_horror_tween.tween_interval(1.25)
+			_horror_tween.tween_property(_horror_sprite, "modulate:a", 0.0, 0.22)
+			_horror_tween.tween_callback(_horror_sprite.hide)
+			if crt_display != null:
+				crt_display.pulse_glitch(1.1)
+			if client_shadow != null and client_shadow.visible:
+				client_shadow.play_horror(1.2)
+			var sfx := get_node_or_null("/root/Sfx")
+			if sfx != null:
+				sfx.play("whisper")
+		"blackout":
+			_blackout = true
+			if _work_light != null:
+				_work_light.light_energy = 0.0
+			if crt_display != null:
+				crt_display.pulse_glitch(1.2)
+			var sfx := get_node_or_null("/root/Sfx")
+			if sfx != null:
+				sfx.play("glitch")
+			await get_tree().create_timer(1.25).timeout
+			if token != _horror_token:
+				return
+			_blackout = false
+			if _work_light != null:
+				_work_light.light_energy = 2.2
+		_:
+			_horror_label.text = ["NO ESTÁS SOLO", "AYUDA", "NO MIRES"][_rng.randi_range(0, 2)]
+			_horror_label.visible = true
+			_horror_label.modulate = Color(1, 1, 1, 0)
+			_horror_tween = create_tween()
+			_horror_tween.tween_property(_horror_label, "modulate:a", 1.0, 0.18)
+			_horror_tween.tween_interval(1.1)
+			_horror_tween.tween_property(_horror_label, "modulate:a", 0.0, 0.3)
+			_horror_tween.tween_callback(_horror_label.hide)
+			if crt_display != null:
+				crt_display.pulse_glitch(0.9)
+			var sfx := get_node_or_null("/root/Sfx")
+			if sfx != null:
+				sfx.play("whisper")
+
+
+func _clear_horror() -> void:
+	_blackout = false
+	if _work_light != null:
+		_work_light.light_energy = 2.2
+	if _horror_sprite != null:
+		_horror_sprite.visible = false
+	if _horror_label != null:
+		_horror_label.visible = false
+	if _horror_tween != null and _horror_tween.is_valid():
+		_horror_tween.kill()
+
+
 func _build_camera() -> void:
 	camera = Camera3D.new()
 	camera.name = "BenchCamera"
@@ -1012,6 +1230,18 @@ func _camera_pose(mode: String) -> Dictionary:
 				"target": CRT_CAMERA_TARGET,
 				"fov": 66.0,
 			}
+		"client_beat":
+			return {
+				"position": Vector3(0.35, 1.55, 0.08),
+				"target": Vector3(0.35, 1.51, -1.35),
+				"fov": 34.0,
+			}
+		"client_face":
+			return {
+				"position": Vector3(0.35, 1.58, -0.18),
+				"target": Vector3(0.35, 1.56, -1.35),
+				"fov": 26.0,
+			}
 		"minigame":
 			return {
 				"position": MINIGAME_CAMERA_POS,
@@ -1058,6 +1288,11 @@ func _on_auto_stop_timeout() -> void:
 
 func _update_flicker(delta: float) -> void:
 	if _fluorescent == null:
+		return
+	if _blackout:
+		_fluorescent.light_energy = 0.0
+		if _tube_material != null:
+			_tube_material.set_shader_parameter("emission_energy", 0.0)
 		return
 	_flicker_timer -= delta
 	if _flicker_timer > 0.0:

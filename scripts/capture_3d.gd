@@ -34,21 +34,34 @@ func _initialize() -> void:
 		await _capture_minigame(
 			bench, "screws_connector", "res://screenshots/3d_minigame_screws.png"
 		)
+		await _capture_minigame(
+			bench,
+			"screws_connector",
+			"res://screenshots/3d_minigame_camera.png",
+			{"fault_id": "camera", "target": "camera", "target_label": "Cámara"}
+		)
 		await _capture_minigame(bench, "cleaning", "res://screenshots/3d_minigame_cleaning.png")
+		await _capture_minigame(bench, "solder_joint", "res://screenshots/3d_minigame_solder.png")
 	root.remove_child(scene)
 	scene.queue_free()
 	await _wait_frames(3)
 	quit()
 
 
-func _capture_minigame(bench: BenchWorld, minigame_id: String, path: String) -> void:
-	var game: Node3D = bench.start_minigame(minigame_id, 0.45, 0.3)
+func _capture_minigame(
+	bench: BenchWorld, minigame_id: String, path: String, modifiers: Dictionary = {}
+) -> void:
+	var game: Node3D = bench.start_minigame(minigame_id, 0.45, 0.3, modifiers)
 	await _wait_frames(55)
 	if game != null and game.has_method("debug_preview"):
 		game.call("debug_preview")
 		await _wait_frames(8)
 	print("%s status: %s" % [minigame_id, game.get_status()])
 	_save(path)
+	if minigame_id == "heat_pry":
+		bench.call("_play_horror_event", "photo")
+		await _wait_frames(8)
+		_save("res://screenshots/3d_horror_photo.png")
 	bench.stop_minigame()
 	await _wait_frames(12)
 

@@ -4,6 +4,7 @@ const MINIGAME_TITLES := {
 	"heat_pry": "DESPEGAR PANTALLA",
 	"screws_connector": "SOLTAR BATERÍA / PUERTO",
 	"cleaning": "LIMPIAR PLACA",
+	"solder_joint": "RESOLDAR PAD",
 }
 
 const MINIGAME_INSTRUCTIONS := {
@@ -22,12 +23,18 @@ const MINIGAME_INSTRUCTIONS := {
 		"Arrastra el algodón por la placa. Limpia el óxido y evita el chip rojo: "
 		+ "si lo rascas, dañas el circuito."
 	),
+	"solder_joint":
+	(
+		"Calienta el pad, mantén el verde y arrastra el estaño por la unión. "
+		+ "Si el calor sube demasiado, quemas el componente."
+	),
 }
 
 const MINIGAME_TIMER_LIMITS := {
 	"heat_pry": 42.0,
 	"screws_connector": 40.0,
 	"cleaning": 42.0,
+	"solder_joint": 38.0,
 }
 
 var _bench: BenchWorld
@@ -53,6 +60,10 @@ var _crt_menu: CrtMenu
 var _crt_menu_active := false
 var _crt_pointer_down := false
 var _patience_warned := false
+var _post_material: ShaderMaterial
+var _terminal_post_active := false
+var _client_beat_token := 0
+var _horror_stage_played := false
 
 
 func _ready() -> void:
@@ -137,9 +148,9 @@ func _build_post_process() -> void:
 	var post_rect := ColorRect.new()
 	post_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	post_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var material := ShaderMaterial.new()
-	material.shader = load("res://scenes/3d/shaders/ps1_post.gdshader")
-	post_rect.material = material
+	_post_material = ShaderMaterial.new()
+	_post_material.shader = load("res://scenes/3d/shaders/ps1_post.gdshader")
+	post_rect.material = _post_material
 	post_layer.add_child(post_rect)
 
 
@@ -283,6 +294,7 @@ func _show_crt_menu() -> void:
 	_bench.crt_display.show_terminal_ui(_crt_menu)
 	_crt_menu_active = true
 	_crt_pointer_down = false
+	_set_terminal_postprocess(true)
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
 
 
@@ -292,7 +304,30 @@ func _hide_crt_menu() -> void:
 	_crt_menu = null
 	if _bench != null and _bench.crt_display != null:
 		_bench.crt_display.clear_terminal_ui()
+	_set_terminal_postprocess(false)
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _set_terminal_postprocess(active: bool) -> void:
+	if _post_material == null or active == _terminal_post_active:
+		return
+	_terminal_post_active = active
+	if active:
+		_post_material.set_shader_parameter("virtual_resolution", Vector2(1280.0, 720.0))
+		_post_material.set_shader_parameter("color_levels", 32.0)
+		_post_material.set_shader_parameter("dither_strength", 0.10)
+		_post_material.set_shader_parameter("scanline_strength", 0.035)
+		_post_material.set_shader_parameter("noise_strength", 0.008)
+		_post_material.set_shader_parameter("vignette_strength", 0.16)
+		_post_material.set_shader_parameter("aberration", 0.0004)
+	else:
+		_post_material.set_shader_parameter("virtual_resolution", Vector2(640.0, 360.0))
+		_post_material.set_shader_parameter("color_levels", 20.0)
+		_post_material.set_shader_parameter("dither_strength", 0.42)
+		_post_material.set_shader_parameter("scanline_strength", 0.08)
+		_post_material.set_shader_parameter("noise_strength", 0.020)
+		_post_material.set_shader_parameter("vignette_strength", 0.26)
+		_post_material.set_shader_parameter("aberration", 0.0011)
 
 
 func _clear_screen_host() -> void:
@@ -376,6 +411,10 @@ func _on_run_ended() -> void:
 
 
 func _on_state_changed() -> void:
+	var active_now := "" if GameSession.state == null else GameSession.state.active_case_id()
+	if active_now == "" and _last_case_id != "" and not _crt_menu_active:
+		if _bench != null and _bench.has_method("play_client_departure"):
+			_bench.play_client_departure()
 	_sync_bench()
 	_update_crt_for_state()
 	if _crt_menu_active:
@@ -385,19 +424,32 @@ func _on_state_changed() -> void:
 		if active_id != _last_case_id:
 			_last_case_id = active_id
 			_patience_warned = false
+			_horror_stage_played = false
 			if active_id != "":
 				var client := GameSession.active_client()
 				if client != null and _bench.has_method("play_client_arrival"):
 					_bench.play_client_arrival(client)
-				_focus_phone()
+					_play_client_beat()
+				else:
+					_focus_phone()
 			else:
+				if _bench.has_method("play_client_departure"):
+					_bench.play_client_departure()
 				_focus_bench()
 		if active_id != "":
 			var patience := int(GameSession.state.active_case.get("patience", 0))
 			var patience_max := maxi(1, int(GameSession.state.active_case.get("patience_max", 100)))
+			var client := GameSession.active_client()
+			var archetype := "normal" if client == null else client.archetype
+			var pressure := ClientPresence.building_pressure(GameSession.state.flags)
+			var tension := ClientPresence.tension(patience, patience_max, pressure)
+			if _bench.has_method("set_client_tension"):
+				_bench.set_client_tension(tension)
+			if ClientPresence.stage(tension, archetype) == "horror" and not _horror_stage_played:
+				_horror_stage_played = true
+				_play_client_horror_beat()
 			if Patience.is_warning(patience, patience_max) and not _patience_warned:
 				_patience_warned = true
-				var client := GameSession.active_client()
 				var bark := "El cliente mira el reloj."
 				if client != null and not client.barks.is_empty():
 					bark = client.barks[randi_range(0, client.barks.size() - 1)]
@@ -525,6 +577,43 @@ func _set_crt(lines: Array[String]) -> void:
 	crt_node.call("set_terminal_lines", lines)
 
 
+func _play_client_beat() -> void:
+	_client_beat_token += 1
+	var token := _client_beat_token
+	if _current_screen != null and is_instance_valid(_current_screen):
+		_current_screen.visible = false
+	_cancel_focus_sequence()
+	if _bench.has_method("focus_client_beat"):
+		_bench.focus_client_beat(true)
+	await get_tree().create_timer(2.9).timeout
+	if token != _client_beat_token:
+		return
+	if _current_screen != null and is_instance_valid(_current_screen):
+		_current_screen.visible = true
+	_focus_phone()
+
+
+func _play_client_horror_beat() -> void:
+	_client_beat_token += 1
+	var token := _client_beat_token
+	if _current_screen != null and is_instance_valid(_current_screen):
+		_current_screen.visible = false
+	_cancel_focus_sequence()
+	if _bench.has_method("focus_client_face"):
+		_bench.focus_client_face(true)
+	if _bench.has_method("play_client_horror"):
+		_bench.play_client_horror(1.25)
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.play("glitch")
+	await get_tree().create_timer(1.65).timeout
+	if token != _client_beat_token:
+		return
+	if _current_screen != null and is_instance_valid(_current_screen):
+		_current_screen.visible = true
+	_focus_phone()
+
+
 func _focus_crt_then_bench() -> void:
 	if _focus_tween != null and _focus_tween.is_valid():
 		_focus_tween.kill()
@@ -629,8 +718,11 @@ func _start_3d_minigame(
 	if not modifiers.is_empty():
 		var route_name := str(modifiers.get("route_name", ""))
 		var complication_name := str(modifiers.get("complication_name", ""))
+		var target_label := str(modifiers.get("target_label", ""))
 		if route_name != "":
 			extra += " RUTA: %s." % route_name.to_upper()
+		if target_label != "":
+			extra += " OBJETIVO: %s." % target_label.to_upper()
 		if complication_name != "":
 			extra += " CAUSA SECUNDARIA: %s." % complication_name.to_upper()
 	_minigame_hud.setup(

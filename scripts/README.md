@@ -46,8 +46,14 @@ generan capturas en `screenshots/` (ignorada por Git).
 # Los tres minijuegos 2D de fallback
 & $env:GODOT_BIN --headless --path . -s scripts/smoke_minigames.gd
 
-# Los tres minijuegos 3D con precisión extra (ruta + causa secundaria)
+# Los cuatro minijuegos 3D con precisión extra (ruta + causa secundaria)
 & $env:GODOT_BIN --headless --path . -s scripts/smoke_minigames_3d.gd
+
+# Los cuatro casos nuevos (altavoz, cámara, botón y soldadura)
+& $env:GODOT_BIN --headless --path . -s scripts/smoke_new_faults.gd
+
+# Foto, apagón y susurro forzados durante una reparación
+& $env:GODOT_BIN --headless --path . -s scripts/smoke_horror.gd
 
 # Flujo de UI con botones reales: menú, diagnóstico, ruta, reparación 3D, entrega y evento
 & $env:GODOT_BIN --headless --path . -s scripts/smoke_ui.gd

@@ -11,6 +11,8 @@ var tool_bonus := 0.0
 var precision := 0.0
 var route_name := ""
 var complication_name := ""
+var fault_id := ""
+var target_id := ""
 var elapsed := 0.0
 var time_limit := 40.0
 var running := false
@@ -39,6 +41,8 @@ func setup(p_difficulty: float, p_tool_bonus: float, modifiers: Dictionary = {})
 	precision = clampf(float(modifiers.get("precision", 0.0)), -0.2, 0.3)
 	route_name = str(modifiers.get("route_name", ""))
 	complication_name = str(modifiers.get("complication_name", ""))
+	fault_id = str(modifiers.get("fault_id", ""))
+	target_id = str(modifiers.get("target", ""))
 	_on_setup()
 
 

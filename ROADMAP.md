@@ -6,8 +6,8 @@ Un roguelite de reparación en **3D PS1 / terror analógico**. El taller es un e
 
 ## Estado actual
 
-- **v0.4.0 jugable**: menú CRT interactivo, plan de reparación con rutas y causas secundarias, clientes con paciencia, campaña de 4 semanas con fama y contratos, 8 eventos, arte/partículas y 75 pruebas.
-- **75 pruebas** de core/contenido; smoke de run, UI, clic real en el CRT, 3D, minijuegos y reanudación.
+- **v0.4.1 jugable**: menú CRT nítido, reparaciones contextuales, 8 averías, 4 minijuegos, clientes con cara y horror por tensión, campaña de 4 semanas y 91 pruebas.
+- **91 pruebas** de core/contenido; smoke de run, UI, clic real en el CRT, 3D, minijuegos, sustos y reanudación.
 - El prototipo 2D completo está conservado en `prototype/2d-manual`.
 - Desktop verificado; Android no probado.
 
@@ -47,7 +47,11 @@ Un roguelite de reparación en **3D PS1 / terror analógico**. El taller es un e
 ### v0.4 — Terminal, decisiones y campaña
 
 - [x] Terminal CRT interactiva renderizada dentro del mundo (SubViewport sobre el monitor), no un overlay flotante.
+- [x] CRT a 1280×960 con UI escalada y postproceso adaptativo para que el texto sea legible.
 - [x] Menú real en el monitor con campaña, fama, contrato y desbloqueos.
+- [x] Cliente visible que cruza el mostrador y deja el dispositivo.
+- [x] Cuatro averías nuevas y minijuego de soldadura.
+- [x] Destornillador animado y feedback de herramientas.
 - [x] Plan de reparación: inspección, rutas con coste/tiempo/riesgo/precisión y pieza.
 - [x] Causas secundarias telegrafiadas y microscopio.
 - [x] Precisión extra en los tres minijuegos 3D según la ruta.
@@ -55,15 +59,29 @@ Un roguelite de reparación en **3D PS1 / terror analógico**. El taller es un e
 - [x] Campaña de 4 semanas, una moneda (Fama), contratos semanales, notas S/A/B/C y desbloqueos.
 - [x] Ocho eventos encadenados con clientes y edificio.
 - [x] Iluminación, partículas, silueta de cliente y mejoras visuales del CRT.
-- [x] 75 pruebas y smoke de clic real en el CRT.
+- [x] 77 pruebas y smoke de clic real en el CRT.
 - [x] Migración de guardado del esquema 1/2 al 3.
 - [x] ADR 0006 y 0007.
+
+### v0.4.1 — Clientes, reparaciones y horror
+
+- [x] Cuerpo y cabeza procedurales con perfil propio para los 11 clientes
+- [x] Piel, ropa y pelo texturizados; atlas facial de 128 px
+- [x] Rig facial: parpadeo, mirada, cejas, mandíbula y boca al hablar
+- [x] Horror por tensión (paciencia y edificio) con umbrales por arquetipo
+- [x] Planos cortos de cámara en la llegada y en los momentos de horror
+- [x] Reparaciones contextuales: batería, puerto, cámara, botón y altavoz muestran su módulo
+- [x] Minijuego de soldadura y cuatro averías nuevas
+- [x] Sustos de reparación: foto, apagón y susurro
+- [x] CRT a 1280×960 con UI escalada y postproceso adaptativo
+- [x] Destornillador animado y feedback de herramientas
+- [x] 91 pruebas, capturas y documentación
 
 ### v0.5 — Terminal integral y semana larga
 
 - [ ] Llevar la gestión completa del taller al SubViewport del CRT, no solo el menú.
 - [ ] Semana larga de 5 días como clímax desbloqueable.
-- [ ] +4 averías y +4 clientes con variantes.
+- [ ] +4 clientes y +2 dispositivos con variantes.
 - [ ] Arcos del edificio y final de campaña.
 - [ ] Fuente OFL empaquetada y licencias cerradas.
 - [ ] Accesibilidad: tamaño de texto, contraste, modo tranquilo.

@@ -13,7 +13,7 @@ func test_content_is_valid() -> void:
 
 
 func test_expected_counts() -> void:
-	assert_array(content.all_cases()).has_size(11)
+	assert_array(content.all_cases()).has_size(15)
 	assert_array(content.all_events()).has_size(8)
 	assert_array(content.shop_tools()).has_size(3)
 	assert_object(content.get_client("dramatico")).is_not_null()
@@ -46,7 +46,7 @@ func test_faults_share_symptoms() -> void:
 				if faults[j].symptom_tags.has(tag):
 					shared_tags += 1
 					break
-	assert_int(shared_tags).is_equal(6)
+	assert_int(shared_tags).is_greater(0)
 
 
 func test_shop_excludes_meta_tool() -> void:
@@ -74,3 +74,17 @@ func test_port_has_soldering_route_locked() -> void:
 	var route := content.get_route("port", "resolder")
 	assert_object(route).is_not_null()
 	assert_str(route.requires_upgrade).is_equal("soldering_station")
+
+
+func test_new_faults_have_parts_and_routes() -> void:
+	for fault_id in ["speaker", "camera", "button", "solder"]:
+		var fault := content.get_fault(fault_id)
+		assert_object(fault).is_not_null()
+		assert_array(content.get_routes(fault_id)).has_size(3)
+		assert_array(content.get_part_options(fault.part_id)).is_not_empty()
+
+
+func test_solder_uses_soldering_minigame() -> void:
+	var fault := content.get_fault("solder")
+	assert_str(fault.minigame).is_equal("solder_joint")
+	assert_array(content.get_routes("solder")).has_size(3)

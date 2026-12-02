@@ -8,7 +8,8 @@ extends Node3D
 
 const SCREEN_SHADER := preload("res://scenes/3d/shaders/crt_terminal.gdshader")
 const SCREEN_SIZE := Vector2(0.385, 0.285)
-const VIEWPORT_SIZE := Vector2i(640, 480)
+const VIEWPORT_SIZE := Vector2i(1280, 960)
+const TERMINAL_UI_SCALE := 2.0
 
 var screen_material: ShaderMaterial
 var terminal_viewport: SubViewport
@@ -27,6 +28,7 @@ var _rng := RandomNumberGenerator.new()
 var _pulse_timer := 0.0
 var _terminal_root: Control
 var _terminal_ui: Control
+var _terminal_ui_wrapper: Control
 var _last_uv := Vector2.ZERO
 
 
@@ -76,7 +78,13 @@ func show_terminal_ui(ui: Control) -> void:
 	if ui == null:
 		return
 	_terminal_ui = ui
-	terminal_ui_host.add_child(ui)
+	_terminal_ui_wrapper = Control.new()
+	_terminal_ui_wrapper.name = "TerminalUiScale"
+	_terminal_ui_wrapper.size = Vector2(640, 480)
+	_terminal_ui_wrapper.scale = Vector2(TERMINAL_UI_SCALE, TERMINAL_UI_SCALE)
+	_terminal_ui_wrapper.mouse_filter = Control.MOUSE_FILTER_STOP
+	terminal_ui_host.add_child(_terminal_ui_wrapper)
+	_terminal_ui_wrapper.add_child(ui)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.visible = true
 	terminal_ui_host.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -86,10 +94,11 @@ func show_terminal_ui(ui: Control) -> void:
 
 
 func clear_terminal_ui() -> void:
-	if _terminal_ui != null and is_instance_valid(_terminal_ui):
-		if _terminal_ui.get_parent() != null:
-			_terminal_ui.get_parent().remove_child(_terminal_ui)
-		_terminal_ui.queue_free()
+	if _terminal_ui_wrapper != null and is_instance_valid(_terminal_ui_wrapper):
+		if _terminal_ui_wrapper.get_parent() != null:
+			_terminal_ui_wrapper.get_parent().remove_child(_terminal_ui_wrapper)
+		_terminal_ui_wrapper.queue_free()
+	_terminal_ui_wrapper = null
 	_terminal_ui = null
 	if terminal_ui_host != null:
 		terminal_ui_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -200,10 +209,10 @@ func _build_terminal() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_top", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.add_theme_constant_override("margin_left", 36)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_right", 28)
+	margin.add_theme_constant_override("margin_bottom", 24)
 	terminal_viewport.add_child(margin)
 	_terminal_root = margin
 
@@ -223,18 +232,18 @@ func _build_terminal() -> void:
 		"--------------------",
 	]
 	for index in texts.size():
-		var line := _make_label(texts[index], 23, green if index < 2 else dim)
+		var line := _make_label(texts[index], 46, green if index < 2 else dim)
 		column.add_child(line)
 		_line_labels.append(line)
 
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 0)
 	column.add_child(footer)
-	_cursor = _make_label("> ", 23, green)
+	_cursor = _make_label("> ", 46, green)
 	footer.add_child(_cursor)
-	_status = _make_label("_", 23, green)
+	_status = _make_label("_", 46, green)
 	footer.add_child(_status)
-	_clock = _make_label("", 15, dim)
+	_clock = _make_label("", 30, dim)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(_clock)
@@ -289,7 +298,7 @@ func _build_monitor() -> void:
 
 	screen_material = ShaderMaterial.new()
 	screen_material.shader = SCREEN_SHADER
-	screen_material.set_shader_parameter("scanline_strength", 0.24)
+	screen_material.set_shader_parameter("scanline_strength", 0.16)
 	screen_material.set_shader_parameter("phosphor_tint", Color(0.70, 1.0, 0.76))
 	screen_mesh = PropKit.quad(self, SCREEN_SIZE, Vector3(0, 0.012, 0.239), screen_material)
 	screen_mesh.name = "Screen"

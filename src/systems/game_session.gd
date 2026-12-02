@@ -303,12 +303,16 @@ func start_repair() -> void:
 	var difficulty := Repair.difficulty_for(case_model, fault)
 	difficulty += RepairPlan.difficulty_for(route, complication)
 	var bonus := Repair.tool_bonus(fault, state)
+	var minigame_id := route.minigame if route.minigame != "" else fault.minigame
 	var modifiers := {
 		"precision": RepairPlan.precision_for(route, complication),
 		"route_name": route.name,
 		"complication_name": "" if complication == null else complication.name,
+		"fault_id": fault.id,
+		"target": fault.target,
+		"target_label": fault.name,
 	}
-	emit_signal("minigame_requested", fault.minigame, difficulty, bonus, modifiers)
+	emit_signal("minigame_requested", minigame_id, difficulty, bonus, modifiers)
 
 
 func finish_repair(score: float) -> void:

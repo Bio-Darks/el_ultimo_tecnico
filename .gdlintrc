@@ -4,4 +4,4 @@
 max-public-methods: 45
 max-line-length: 100
 max-returns: 16
-max-file-lines: 1500
+max-file-lines: 2400

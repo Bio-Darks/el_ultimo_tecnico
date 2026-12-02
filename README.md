@@ -4,14 +4,17 @@ Roguelite de reparación de equipos en **3D PS1 / terror analógico**. Eres el �
 
 ## Estado
 
-**v0.4.0 jugable.** Run completa de 3 días dentro de una campaña de 4 semanas:
+**v0.4.1 jugable.** Run completa de 3 días dentro de una campaña de 4 semanas:
 
 - **Menú CRT diegético e interactivo**: el monitor 3D es el menú real. La UI vive en un `SubViewport` y el ratón se proyecta sobre la pantalla; el menú 2D ya no se usa.
 - Mundo 3D procedural: taller, banco, teléfono, CRT, herramientas, cliente esperando, luces y partículas.
-- **Tres minijuegos 3D** sobre el teléfono, con una capa de **precisión** ligada a la ruta elegida.
+- **Cuatro minijuegos 3D** sobre el teléfono (calor, tornillos, limpieza y soldadura), con una capa de **precisión** ligada a la ruta elegida.
 - **Diagnóstico por evidencias** y **plan de reparación**: inspección, ruta, pieza, ejecución y prueba.
 - **Rutas con coste, tiempo, riesgo y fiabilidad**; causas secundarias telegrafiadas y desbloqueables con microscopio.
 - **Clientes con presencia y paciencia**: El Dramático, La Influencer y El Rival, con diálogo, amenazas cómicas, calma, grabación y sabotaje.
+- **Clientes procedurales con cara**: cuerpo, pelo, ropa, ojos y boca texturizados; expresiones por tensión y horror cuando la paciencia se agota.
+- **Reparaciones contextuales**: cada avería muestra su módulo (batería, puerto, cámara, botón, altavoz) y la soldadura tiene minijuego propio.
+- **Sustos de reparación**: la pantalla se enciende con una foto, se va la luz o aparece un susurro mientras trabajas.
 - **Campaña de 4 semanas** con una sola moneda (Fama), contratos semanales, notas S/A/B/C y desbloqueos por hitos.
 - **Ocho eventos** de barrio, terror analógico y comedia negra, algunos encadenados con clientes y el edificio.
 - **Propinas, rachas, reseñas, sellos y animaciones de recompensa**.
@@ -26,7 +29,7 @@ El prototipo 2D anterior se conserva en la rama **`prototype/2d-manual`**.
 Cada partida es una semana de trabajo. Recibes encargos, diagnosticas con información incompleta, planificas la reparación, compras piezas y reparas. El reloj avanza por acción; el alquiler vence al final. Si la caja queda en negativo o la reputación llega a cero, el taller cierra. Cuatro semanas forman una campaña; la fama desbloquea mejoras que cambian decisiones.
 
 - **Bucle**: ticket → lecturas → hipótesis → inspección → ruta → pieza → reparación 3D → entrega/reseña → noche.
-- **Run**: 3 días, 2-3 encargos por día, 11 casos posibles.
+- **Run**: 3 días, 2-3 encargos por día, 15 casos posibles y 8 averías.
 - **Campaña**: 4 semanas, 12 días, 3-5 horas; contratos y desbloqueos por hitos.
 - **Fallo**: caja negativa al cerrar, reputación a 0 o alquiler impagado.
 - **Estética**: PS1/PSX, texturas generadas de 64 px, dithering, niebla, CRT/VHS, taller low-poly.
@@ -96,7 +99,7 @@ También puedes abrir `project.godot` con Godot 4.7.2.
 ./scripts/test.ps1
 ```
 
-- **75 pruebas** de core/contenido con gdUnit4 6.2.3 en headless.
+- **91 pruebas** de core/contenido con gdUnit4 6.2.3 en headless.
 - Scripts de humo en `scripts/`: run completa, minijuegos, UI, **clic real en el CRT**, reanudación y capturas.
 - El flujo de UI se prueba pulsando botones reales, eligiendo ruta y ejecutando la ruta 3D de reparación.
 - `smoke_crt_input.gd` proyecta un clic del mundo 3D al `SubViewport` del monitor.
@@ -120,7 +123,7 @@ docs/           Arquitectura, gameplay y ADR
 
 - La **pantalla de gestión** del taller sigue siendo un overlay CRT sobre el mundo 3D; el menú ya es la terminal 3D. Llevar toda la gestión al monitor es el siguiente paso natural.
 - El arte 3D es procedural y todavía tiene aristas: modelos y animaciones se siguen puliendo.
-- El cliente que espera se ve como silueta de fondo; la presencia principal llega por sonido, toast, paciencia y diálogo.
+- El cliente ya tiene cara y expresiones procedurales, pero el cuerpo sigue siendo low-poly y las animaciones se pueden pulir.
 - Android no verificado.
 - La UI usa una fuente del sistema; para distribuir hay que empaquetar una OFL.
 - La semana larga de 5 días y el final del edificio quedan para v0.5.

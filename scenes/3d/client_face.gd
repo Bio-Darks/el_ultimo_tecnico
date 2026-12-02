@@ -30,6 +30,7 @@ var _face_horror_material: ShaderMaterial
 var _jaw: Node3D
 var _upper_lip: MeshInstance3D
 var _lower_lip: MeshInstance3D
+var _mouth_line: MeshInstance3D
 var _mouth_cavity: MeshInstance3D
 var _teeth_upper: Node3D
 var _teeth_lower: Node3D
@@ -74,7 +75,7 @@ func build(profile: Dictionary) -> void:
 		"hair", int(look.get("seed", 1)) + 3, _hair_bright()
 	)
 	_dark_material = ProcTextures.make_color_material(Color(0.018, 0.014, 0.012))
-	_eye_white_material = _eye_material(Color(0.78, 0.74, 0.66), 0.12)
+	_eye_white_material = _eye_material(Color(0.72, 0.68, 0.60), 0.10)
 	_eye_horror_material = _eye_material(Color(0.012, 0.008, 0.008), 0.55)
 	var iris_color := Color(str(look.get("eye_color", "30241b")))
 	_iris_normal_material = _eye_material(iris_color.lightened(0.06), 0.05)
@@ -301,10 +302,7 @@ func _build_nose() -> void:
 	PropKit.box(_head, Vector3(0.032, 0.018, 0.024), Vector3(0.0, 0.132, 0.115), _nose_material)
 	for side in [-1.0, 1.0]:
 		PropKit.box(
-			_head,
-			Vector3(0.010, 0.014, 0.018),
-			Vector3(side * 0.016, 0.130, 0.114),
-			_nose_material
+			_head, Vector3(0.010, 0.014, 0.018), Vector3(side * 0.016, 0.130, 0.114), _nose_material
 		)
 		PropKit.box(
 			_head,
@@ -322,15 +320,21 @@ func _build_jaw_and_mouth() -> void:
 	PropKit.box(_jaw, Vector3(0.120, 0.070, 0.105), Vector3(0.0, -0.045, 0.018), _skin_material)
 	PropKit.box(_jaw, Vector3(0.080, 0.032, 0.055), Vector3(0.0, -0.082, 0.045), _skin_material)
 	_lower_lip = PropKit.box(
-		_jaw, Vector3(0.052, 0.012, 0.012), Vector3(0.0, -0.014, 0.111), _lip_material
+		_jaw, Vector3(0.056, 0.010, 0.012), Vector3(0.0, -0.0135, 0.111), _lip_lower_material
 	)
 	_upper_lip = PropKit.box(
-		_head, Vector3(0.054, 0.008, 0.010), Vector3(0.0, 0.105, 0.111), _lip_material
+		_head, Vector3(0.060, 0.007, 0.010), Vector3(0.0, 0.1055, 0.111), _lip_material
+	)
+	_mouth_line = PropKit.box(
+		_head,
+		Vector3(0.052, 0.002, 0.002),
+		Vector3(0.0, 0.1035, 0.1125),
+		ProcTextures.make_color_material(Color(0.060, 0.020, 0.018))
 	)
 	_mouth_cavity = PropKit.box(
 		_head,
-		Vector3(0.050, 0.010, 0.008),
-		Vector3(0.0, 0.101, 0.107),
+		Vector3(0.048, 0.010, 0.008),
+		Vector3(0.0, 0.100, 0.107),
 		ProcTextures.make_color_material(Color(0.025, 0.008, 0.008))
 	)
 	_teeth_upper = Node3D.new()
@@ -354,12 +358,12 @@ func _build_eyes() -> void:
 		_head.add_child(eye)
 		PropKit.box(
 			_head,
-			Vector3(0.044, 0.004, 0.004),
-			Vector3(side * EYE_X, EYE_Y + 0.015, 0.114),
+			Vector3(0.046, 0.0035, 0.004),
+			Vector3(side * EYE_X, EYE_Y + 0.0135, 0.1155),
 			ProcTextures.make_color_material(Color(0.055, 0.036, 0.028))
 		)
 		var sclera := PropKit.sphere(
-			eye, 0.0145, Vector3(0.0, 0.0, 0.002), _eye_white_material, 8, 4
+			eye, 0.0135, Vector3(0.0, 0.0, 0.002), _eye_white_material, 10, 5
 		)
 		sclera.scale = Vector3(1.0, 0.62, 0.30)
 		var iris := PropKit.sphere(
@@ -371,11 +375,11 @@ func _build_eyes() -> void:
 		)
 		pupil.scale = Vector3(1.0, 1.0, 0.25)
 		var lid := PropKit.uv_quad(
-			_head, Vector2(0.050, 0.018), Vector3(side * EYE_X, EYE_Y + 0.022, 0.115), _lid_material
+			_head, Vector2(0.050, 0.018), Vector3(side * EYE_X, EYE_Y + 0.018, 0.115), _lid_material
 		)
 		lid.name = "Eyelid"
 		var lower := PropKit.uv_quad(
-			_head, Vector2(0.050, 0.007), Vector3(side * EYE_X, EYE_Y - 0.016, 0.115), _lid_material
+			_head, Vector2(0.050, 0.007), Vector3(side * EYE_X, EYE_Y - 0.017, 0.115), _lid_material
 		)
 		lower.name = "LowerLid"
 		(
@@ -387,7 +391,7 @@ func _build_eyes() -> void:
 					"iris": iris,
 					"pupil": pupil,
 					"lid": lid,
-					"open_y": EYE_Y + 0.022,
+					"open_y": EYE_Y + 0.018,
 					"side": side,
 				}
 			)
@@ -641,6 +645,7 @@ func _set_horror_visual(active: bool) -> void:
 	_face_quad.material_override = _face_horror_material if active else _face_normal_material
 	_upper_lip.visible = not active
 	_lower_lip.visible = not active
+	_mouth_line.visible = not active
 	_teeth_upper.visible = not active
 	_teeth_lower.visible = not active
 	_mouth_cavity.visible = not active
@@ -724,7 +729,7 @@ func _eye_material(color: Color, energy: float) -> StandardMaterial3D:
 
 func _skin_bright() -> Color:
 	return Color(
-		minf(1.0, _skin.r * 1.05), minf(1.0, _skin.g * 1.05), minf(1.0, _skin.b * 1.05), 1.0
+		minf(1.0, _skin.r * 0.92), minf(1.0, _skin.g * 0.92), minf(1.0, _skin.b * 0.92), 1.0
 	)
 
 

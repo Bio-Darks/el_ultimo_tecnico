@@ -29,7 +29,7 @@ La v0.4.1 es jugable de principio a fin: run de 3 días, plan de reparación con
 - `Repair`: dificultad base, herramientas, resultado, fiabilidad efectiva y `perfect`.
 - `Rewards`: propinas, rachas, estrellas, reclamaciones, paciencia y frases de reseña.
 - `Campaign`: contratos, nota S/A/B/C, Fama, hitos y desbloqueos.
-- `ClientLooks` y `ClientPresence`: perfiles visuales y tensión/horror de los clientes.
+- `ClientLooks` (config) y `ClientPresence` (core): perfiles visuales y tensión/horror de los clientes.
 - `Economy`: costes, ingresos, alquiler semanal, gastos y quiebra.
 - `CaseSelector`: reparto determinista.
 - `ContentDB`: modelos de dispositivo, averías, piezas, clientes, casos, herramientas, rutas, complicaciones y eventos.
@@ -53,10 +53,10 @@ Main (Node3D)
 └── CRT (CanvasLayer 30)         # scanlines/vignette
 ```
 
-- **BenchWorld** (`scenes/3d/bench_world.gd`) construye la habitación, el banco, el teléfono, el CRT, las herramientas, el cliente que espera y las luces; expone `set_case`, `set_upgrades`, `set_waiting_client`, `play_client_arrival`, `play_client_bark`, `focus_bench`, `focus_phone`, `focus_crt`, `start_minigame`, `stop_minigame`, `minigame_finished`, `play_repair_success` y `play_delivery_feedback`.
+- **BenchWorld** (`scenes/3d/bench_world.gd`) construye la habitación, el banco, el teléfono, el CRT, las herramientas, el cliente que espera y las luces; expone `set_case`, `set_upgrades`, `set_waiting_client`, `set_client_tension`, `play_client_arrival`, `play_client_bark`, `play_client_horror`, `focus_bench`, `focus_phone`, `focus_crt`, `focus_client_beat`, `focus_client_face`, `start_minigame`, `stop_minigame`, `minigame_finished`, `play_repair_success` y `play_delivery_feedback`.
 - **RoomBuilder / PropKit / ToolBenchBuilder**: geometría y props procedurales; nada de assets externos.
 - **CRTDisplay**: pantalla 3D con scanlines, estática, contenido de terminal y host del `SubViewport` interactivo. Expone `screen_mesh`, `screen_uv_from_screen`, `push_pointer` y `show_terminal_ui`.
-- **ProcTextures**: texturas de 64×64 generadas con `Image`/`ImageTexture`.
+- **ProcTextures**: texturas de 64×64 generadas con `Image`/`ImageTexture`, más el atlas facial de 128×128 de los clientes.
 - **Shaders**: `ps1_material` (vertex snapping, nearest), `ps1_post` (pixelado/dithering/scanlines/viñeta), `crt_overlay`, `crt_terminal`, `rain_window`, `target_pulse`.
 
 ### Minijuegos 3D
@@ -69,7 +69,9 @@ Main (Node3D)
 - `Cleaning3D`: placa, cepillo, corrosión y chip frágil.
 - `SolderJoint3D`: pads, estaño, calor, componente frágil y resoldadura.
 
-`ScrewsConnector3D` construye el módulo de la avería (batería, puerto, cámara, botón o altavoz) y cambia la etiqueta del flex. `ClientBody`/`ClientFace` construyen el cliente procedural con cara texturizada; `ClientActor` camina, deja el dispositivo, espera y se marcha. `BenchWorld` lo orquesta con la cámara `client_beat`, el horror por tensión y los sustos de reparación.
+`ScrewsConnector3D` construye el módulo de la avería (batería, puerto, cámara, botón o altavoz) y cambia la etiqueta del flex. `ClientBody`/`ClientFace` construyen el cliente procedural con cara texturizada; `ClientActor` camina, deja el dispositivo, espera y se marcha. `BenchWorld` lo orquesta con las cámaras `client_beat`/`client_face`, el horror por tensión y los sustos de reparación.
+
+Los clientes viven en una **capa de render propia** (`CLIENT_LAYER_BIT`) y tienen luces dedicadas (clave, relleno y contorno). Los focos del taller excluyen esa capa para que la cara no se queme con la lámpara del banco; una sombra de contacto procedural los ancla al suelo.
 
 La ruta y la causa secundaria añaden `precision`, que estrecha la zona verde, reduce el radio del cepillo o exige más tornillos/tiempo. El integrador oculta la pantalla de taller, muestra la `MinigameHud`, llama a `GameSession.finish_repair(score)` al terminar y restaura el banco. El fallback 2D se conserva como red de seguridad.
 
@@ -136,13 +138,16 @@ La ruta y la causa secundaria añaden `precision`, que estrecha la zona verde, r
 1_el_ultimo_tecnico/
 ├── project.godot
 ├── src/
-│   ├── core/             # run, repair, repair_plan, patience, campaign, rewards...
+│   ├── core/             # run, repair, patience, campaign, rewards, client_presence
 │   ├── systems/
 │   ├── entities/         # modelos + route_model + complication_model
-│   └── config/
+│   └── config/           # game_data + client_looks
 ├── scenes/
 │   ├── 3d/
 │   │   ├── bench_world.gd
+│   │   ├── client_actor.gd
+│   │   ├── client_body.gd
+│   │   ├── client_face.gd
 │   │   ├── room_builder.gd
 │   │   ├── prop_kit.gd
 │   │   ├── tool_bench_builder.gd
@@ -163,7 +168,7 @@ La ruta y la causa secundaria añaden `precision`, que estrecha la zona verde, r
 ## 10. Riesgos y deuda
 
 - **UI de gestión no completamente diegética**: el menú es terminal 3D, pero el taller sigue en overlay. v0.5.
-- **Arte 3D en pulido**: rótulos/objetivos, saturación y silueta del cliente; se están ajustando.
+- **Arte 3D en pulido**: pelo y manos de los clientes, algunos accesorios y animaciones de caminar; se están ajustando con capturas.
 - **Legibilidad CRT**: la cámara se acerca y el shader se suaviza; falta probar a 1080p y en portátil.
 - **Rutas y riesgo**: el balance de fiabilidad efectiva puede ser duro en rutas agresivas; se ajustará con datos.
 - **Android**: no probado.

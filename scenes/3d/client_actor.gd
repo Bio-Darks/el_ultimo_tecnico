@@ -7,6 +7,7 @@ extends Node3D
 
 signal device_placed
 
+const CLIENT_LAYER_BIT := 2
 const WAITING_POSITION := Vector3(0.35, 0.0, -1.35)
 const COUNTER_POSITION := Vector3(0.28, 0.0, -1.0)
 const DOOR_POSITION := Vector3(1.62, 0.0, -2.15)
@@ -18,6 +19,7 @@ const TURN_SECONDS := 0.18
 var _visual: ClientBody
 var _face: ClientFace
 var _name_label: Label3D
+var _blob_shadow: MeshInstance3D
 var _client_id := ""
 var _device_kind := "phone"
 var _moving := false
@@ -57,6 +59,51 @@ func setup(client: ClientModel, device_kind: String = "phone") -> void:
 	)
 	_name_label.no_depth_test = false
 	_update_label(client)
+	_add_blob_shadow()
+	_set_client_layer(self)
+
+
+## Los luces de la sala excluyen la capa del cliente; así el actor tiene su
+## propia iluminación y no se quema con los focos del banco.
+func _set_client_layer(node: Node) -> void:
+	if node is VisualInstance3D:
+		(node as VisualInstance3D).layers = CLIENT_LAYER_BIT
+	for child in node.get_children():
+		_set_client_layer(child)
+
+
+func _add_blob_shadow() -> void:
+	var mesh := QuadMesh.new()
+	mesh.size = Vector2(0.56, 0.40)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_texture = _blob_texture()
+	material.albedo_color = Color(0.0, 0.0, 0.0, 0.55)
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_blob_shadow = MeshInstance3D.new()
+	_blob_shadow.name = "BlobShadow"
+	_blob_shadow.mesh = mesh
+	_blob_shadow.material_override = material
+	_blob_shadow.rotation_degrees = Vector3(-90, 0, 0)
+	_blob_shadow.position = Vector3(0.0, 0.012, 0.0)
+	_blob_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_blob_shadow)
+
+
+func _blob_texture() -> GradientTexture2D:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+	gradient.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	texture.width = 32
+	texture.height = 32
+	return texture
 
 
 func place_at_waiting() -> void:
@@ -157,6 +204,9 @@ func _clear_visual() -> void:
 	if _name_label != null:
 		_name_label.queue_free()
 		_name_label = null
+	if _blob_shadow != null:
+		_blob_shadow.queue_free()
+		_blob_shadow = null
 	_face = null
 
 

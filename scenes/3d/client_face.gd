@@ -73,20 +73,20 @@ func build(profile: Dictionary) -> void:
 		"skin", int(look.get("seed", 1)) + 2, _skin_bright().darkened(0.04)
 	)
 	_lip_material = ProcTextures.make_color_material(_lip_color())
-	_lip_lower_material = ProcTextures.make_color_material(_lip_color().lightened(0.08))
+	_lip_lower_material = ProcTextures.make_color_material(_lip_color().lightened(0.18))
 	_hair_material = ProcTextures.make_material(
 		"hair", int(look.get("seed", 1)) + 3, _hair_bright()
 	)
 	_dark_material = ProcTextures.make_color_material(Color(0.018, 0.014, 0.012))
-	_eye_white_material = _eye_material(Color(0.72, 0.68, 0.60), 0.10)
+	_eye_white_material = _eye_material(Color(0.76, 0.70, 0.62), 0.06)
 	_eye_horror_material = _eye_material(Color(0.012, 0.008, 0.008), 0.55)
 	var iris_color := Color(str(look.get("eye_color", "30241b")))
-	_iris_normal_material = _eye_material(iris_color.lightened(0.18), 0.05)
+	_iris_normal_material = _eye_material(iris_color.lightened(0.12), 0.03)
 	_iris_horror_material = _eye_material(Color(0.62, 0.06, 0.04), 0.85)
 	_pupil_normal_material = _eye_material(Color(0.006, 0.005, 0.004), 0.0)
 	_pupil_horror_material = _eye_material(Color(0.92, 0.90, 0.78), 1.8)
-	_lid_normal_tint = _skin_normal_tint.darkened(0.10)
-	_lid_horror_tint = _skin_horror_tint.darkened(0.05)
+	_lid_normal_tint = _skin_normal_tint.darkened(0.04)
+	_lid_horror_tint = _skin_horror_tint.darkened(0.03)
 	_lid_material = ProcTextures.make_material(
 		"skin", int(look.get("seed", 1)) + 5, _lid_normal_tint
 	)
@@ -326,15 +326,15 @@ func _build_jaw_and_mouth() -> void:
 	PropKit.box(_jaw, Vector3(0.120, 0.070, 0.105), Vector3(0.0, -0.045, 0.018), _skin_material)
 	PropKit.box(_jaw, Vector3(0.080, 0.032, 0.055), Vector3(0.0, -0.082, 0.045), _skin_material)
 	_lower_lip = PropKit.box(
-		_jaw, Vector3(0.056, 0.010, 0.012), Vector3(0.0, -0.0135, 0.111), _lip_lower_material
+		_jaw, Vector3(0.056, 0.008, 0.012), Vector3(0.0, -0.0135, 0.111), _lip_lower_material
 	)
 	_upper_lip = PropKit.box(
-		_head, Vector3(0.060, 0.007, 0.010), Vector3(0.0, 0.1055, 0.111), _lip_material
+		_head, Vector3(0.060, 0.005, 0.010), Vector3(0.0, 0.1055, 0.111), _lip_material
 	)
 	_mouth_line = PropKit.box(
 		_head,
 		Vector3(0.052, 0.002, 0.002),
-		Vector3(0.0, 0.1035, 0.1125),
+		Vector3(0.0, 0.1030, 0.1125),
 		ProcTextures.make_color_material(Color(0.060, 0.020, 0.018))
 	)
 	_mouth_cavity = PropKit.box(
@@ -362,32 +362,27 @@ func _build_eyes() -> void:
 		eye.name = "Eye"
 		eye.position = Vector3(side * EYE_X, EYE_Y, 0.105)
 		_head.add_child(eye)
-		PropKit.box(
-			_head,
-			Vector3(0.046, 0.0035, 0.004),
-			Vector3(side * EYE_X, EYE_Y + 0.0135, 0.1155),
-			ProcTextures.make_color_material(Color(0.055, 0.036, 0.028))
-		)
 		var sclera := PropKit.sphere(
-			eye, 0.0135, Vector3(0.0, 0.0, 0.002), _eye_white_material, 10, 5
+			eye, 0.0128, Vector3(0.0, 0.0, 0.002), _eye_white_material, 10, 5
 		)
 		sclera.scale = Vector3(1.0, 0.62, 0.30)
 		var iris := PropKit.sphere(
-			eye, 0.0092, Vector3(0.0, 0.0, 0.006), _iris_normal_material, 8, 3
+			eye, 0.0100, Vector3(0.0, 0.0, 0.006), _iris_normal_material, 10, 4
 		)
 		iris.scale = Vector3(1.0, 1.0, 0.25)
 		var pupil := PropKit.sphere(
-			eye, 0.0048, Vector3(0.0, 0.0, 0.008), _pupil_normal_material, 6, 3
+			eye, 0.0046, Vector3(0.0, 0.0, 0.008), _pupil_normal_material, 8, 3
 		)
 		pupil.scale = Vector3(1.0, 1.0, 0.25)
+		var glint := PropKit.sphere(
+			eye, 0.0018, Vector3(-0.003, 0.003, 0.0095), _glint_material, 5, 3
+		)
+		glint.name = "Glint"
 		var lid := PropKit.uv_quad(
-			_head, Vector2(0.050, 0.018), Vector3(side * EYE_X, EYE_Y + 0.018, 0.115), _lid_material
+			_head, Vector2(0.050, 0.016), Vector3(side * EYE_X, EYE_Y + 0.014, 0.115), _lid_material
 		)
 		lid.name = "Eyelid"
-		var lower := PropKit.uv_quad(
-			_head, Vector2(0.050, 0.007), Vector3(side * EYE_X, EYE_Y - 0.017, 0.115), _lid_material
-		)
-		lower.name = "LowerLid"
+		lid.rotation_degrees.z = side * -3.0
 		(
 			_eyes
 			. append(
@@ -396,8 +391,9 @@ func _build_eyes() -> void:
 					"sclera": sclera,
 					"iris": iris,
 					"pupil": pupil,
+					"glint": glint,
 					"lid": lid,
-					"open_y": EYE_Y + 0.018,
+					"open_y": EYE_Y + 0.014,
 					"side": side,
 				}
 			)
@@ -601,8 +597,8 @@ func _build_mustache() -> void:
 	for side in [-1.0, 1.0]:
 		PropKit.box(
 			_head,
-			Vector3(0.030, 0.010, 0.010),
-			Vector3(side * 0.016, 0.112, 0.116),
+			Vector3(0.026, 0.007, 0.008),
+			Vector3(side * 0.014, 0.115, 0.115),
 			_hair_material,
 			Vector3(0, 0, side * -12.0)
 		)
@@ -662,6 +658,8 @@ func _set_horror_visual(active: bool) -> void:
 		var sclera: MeshInstance3D = eye["sclera"]
 		var iris: MeshInstance3D = eye["iris"]
 		var pupil: MeshInstance3D = eye["pupil"]
+		var glint: MeshInstance3D = eye["glint"]
+		glint.visible = not active
 		sclera.material_override = _eye_horror_material if active else _eye_white_material
 		iris.material_override = _iris_horror_material if active else _iris_normal_material
 		pupil.material_override = _pupil_horror_material if active else _pupil_normal_material

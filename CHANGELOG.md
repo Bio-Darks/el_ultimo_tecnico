@@ -37,7 +37,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - El `SubViewport` del CRT sube a 1280×960 con UI escalada 2×; el postproceso baja dither/scanlines al enfocar el terminal.
 - La cámara del CRT se ajusta para que el menú se lea sin perder la estética de monitor.
 - El cliente mira hacia la cámara, camina con orientación correcta y expresa tensión/horror.
+- La iluminación del cliente vive en una capa propia; los focos del taller ya no le queman la cara.
 - El HUD de reparación muestra el objetivo concreto de cada avería.
+
+### Fixed
+
+- El cliente caminaba girado unos 98° porque el yaw se fijaba en radianes; ahora se calcula desde la dirección real de marcha y gira al llegar y al salir.
+- El atlas facial ya no se descarta por el winding del quad y la boca se cierra sobre la cavidad.
 
 ## [0.4.0] — 2026-11-30
 

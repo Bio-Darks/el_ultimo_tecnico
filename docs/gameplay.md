@@ -83,7 +83,7 @@ Cada cliente tiene un arquetipo y una paciencia que se gasta por acción:
 - Si la paciencia llega a 0 antes de reparar, el cliente se marcha: -5 reputación y racha a cero.
 - Si llega a 0 después de reparar, puedes entregar, pero sin propina y con peor reseña.
 
-La paciencia también cambia la cara del cliente. `ClientPresence` calcula tensión con la paciencia y la presión del edificio; cada arquetipo tiene un umbral distinto y puede llegar a `calm`, `tense`, `uncanny` o `horror`. El Rival es el más propenso; los clientes normales, los menos. El horror no es el estado por defecto: depende de cómo los trates.
+La paciencia también cambia la cara del cliente. `ClientPresence` calcula tensión con la paciencia y la presión del edificio; cada arquetipo tiene un umbral distinto y puede llegar a `calm`, `tense`, `uncanny` o `horror`. El Rival es el más propenso; los clientes normales, los menos. El horror no es el estado por defecto: depende de cómo los trates. Cuando se cruza el umbral, la cámara hace un plano corto de la cara y el cliente se transforma durante unos segundos; el arco del edificio puede forzar ese momento aunque no hayas agotado la paciencia.
 
 Decisiones de cliente:
 
@@ -195,7 +195,7 @@ Contratos semanales:
 ## 13. Deuda de diseño
 
 - La **gestión** del taller sigue siendo un overlay CRT; el menú ya es terminal 3D interactiva.
-- El arte 3D está en pulido (rótulos, saturación, modelos y silueta del cliente).
+- El arte 3D está en pulido: pelo, manos y algunas animaciones de los clientes.
 - La semana larga de 5 días y el final del edificio quedan para v0.5.
 - Android no verificado.
 - Fuente del sistema; falta empaquetar una OFL.

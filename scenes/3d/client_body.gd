@@ -28,6 +28,7 @@ var _look: Dictionary = {}
 var _skin: Color
 var _coat_material: Material
 var _shirt_material: Material
+var _inner_material: Material
 var _pants_material: Material
 var _accent_material: Material
 var _skin_material: Material
@@ -41,6 +42,7 @@ func build(profile: Dictionary, client_color: Color, kind: String = "phone") -> 
 	_skin = Color(str(_look.get("skin", "b98a68")))
 	_coat_material = _cloth_material("coat", client_color.darkened(0.55))
 	_shirt_material = _cloth_material("shirt", _shirt_color(client_color))
+	_inner_material = _cloth_material("inner", _shirt_color(client_color).darkened(0.30))
 	_pants_material = _cloth_material("pants", _pants_color())
 	_accent_material = ProcTextures.make_color_material(
 		client_color.lightened(0.18), client_color, 0.12
@@ -53,6 +55,7 @@ func build(profile: Dictionary, client_color: Color, kind: String = "phone") -> 
 	_torso.name = "Torso"
 	_bob.add_child(_torso)
 	_build_torso()
+	_build_neck()
 	_build_legs()
 	_build_arms()
 	_build_accessories(client_color)
@@ -127,20 +130,20 @@ func _build_torso() -> void:
 	PropKit.box(
 		_torso, Vector3(0.42 * shoulders, 0.10, 0.22), Vector3(0.0, SHOULDER_Y, 0.0), _coat_material
 	)
-	PropKit.box(_torso, Vector3(0.19, 0.26, 0.04), Vector3(0.0, 1.20, 0.108), _shirt_material)
+	PropKit.box(_torso, Vector3(0.12, 0.22, 0.020), Vector3(0.0, 1.22, 0.108), _inner_material)
 	PropKit.box(
 		_torso,
-		Vector3(0.055, 0.22, 0.018),
-		Vector3(-0.075, 1.22, 0.122),
-		_shirt_material,
-		Vector3(0, 0, 10)
+		Vector3(0.060, 0.24, 0.020),
+		Vector3(-0.082, 1.24, 0.120),
+		_coat_material,
+		Vector3(0, 0, 12)
 	)
 	PropKit.box(
 		_torso,
-		Vector3(0.055, 0.22, 0.018),
-		Vector3(0.075, 1.22, 0.122),
-		_shirt_material,
-		Vector3(0, 0, -10)
+		Vector3(0.060, 0.24, 0.020),
+		Vector3(0.082, 1.24, 0.120),
+		_coat_material,
+		Vector3(0, 0, -12)
 	)
 	PropKit.box(_torso, Vector3(0.20, 0.045, 0.20), Vector3(0.0, 1.425, 0.0), _accent_material)
 	var waist := float(_look.get("build", 1.0))
@@ -169,6 +172,10 @@ func _build_torso() -> void:
 			_accent_material
 		)
 	_build_shoulder_details()
+
+
+func _build_neck() -> void:
+	PropKit.cylinder(_bob, 0.044, 0.10, Vector3(0.0, 1.455, 0.0), _skin_material, Vector3.ZERO, 6)
 
 
 func _build_shoulder_details() -> void:
@@ -272,17 +279,17 @@ func _build_accessories(client_color: Color) -> void:
 			"scarf":
 				PropKit.cylinder(
 					_torso,
-					0.145,
-					0.060,
-					Vector3(0.0, 1.425, 0.0),
+					0.105,
+					0.035,
+					Vector3(0.0, 1.430, 0.0),
 					_accent_material,
 					Vector3.ZERO,
 					8
 				)
 				PropKit.box(
 					_torso,
-					Vector3(0.07, 0.24, 0.035),
-					Vector3(-0.075, 1.30, 0.122),
+					Vector3(0.055, 0.22, 0.025),
+					Vector3(-0.055, 1.31, 0.118),
 					_accent_material,
 					Vector3(0, 0, 8)
 				)
@@ -386,7 +393,8 @@ func _build_badge(client_color: Color) -> void:
 func _build_device() -> void:
 	device = Node3D.new()
 	device.name = "ClientDevice"
-	device.position = Vector3(0.0, -0.325, 0.03)
+	device.position = Vector3(0.0, -0.290, 0.050)
+	device.rotation_degrees = Vector3(90, 0, 0)
 	right_arm.get_node("Elbow").add_child(device)
 	var size := Vector3(0.11, 0.012, 0.20) if device_kind == "phone" else Vector3(0.15, 0.012, 0.23)
 	var mesh := PropKit.box(

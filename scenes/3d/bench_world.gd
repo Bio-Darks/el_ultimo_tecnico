@@ -7,6 +7,7 @@ extends Node3D
 
 signal minigame_finished(score: float, detail: String)
 
+const CLIENT_LAYER_BIT := 2
 const WORK_ANCHOR := Vector3(0.0, 0.827, -0.70)
 const RAIN_SHADER := preload("res://scenes/3d/shaders/rain_window.gdshader")
 const HEAT_PRY_SCRIPT := preload("res://scenes/3d/minigames/heat_pry_3d.gd")
@@ -43,6 +44,7 @@ var client_shadow: ClientActor
 
 var _client_light: OmniLight3D
 var _client_key_light: SpotLight3D
+var _client_fill: OmniLight3D
 var _upgrade_props: Dictionary = {}
 var _client_departing := false
 var _waiting_client_id := ""
@@ -89,6 +91,7 @@ func _ready() -> void:
 	_build_crt()
 	_build_client_presence()
 	_build_lights()
+	_exclude_room_lights_from_client()
 	_build_effects()
 	_build_horror_overlay()
 	_build_camera()
@@ -142,9 +145,11 @@ func set_waiting_client(client: ClientModel) -> void:
 		return
 	var waiting := client != null
 	if _client_light != null:
-		_client_light.light_energy = 0.32 if waiting else 0.0
+		_client_light.light_energy = 0.20 if waiting else 0.0
 	if _client_key_light != null:
-		_client_key_light.light_energy = 1.1 if waiting else 0.0
+		_client_key_light.light_energy = 0.55 if waiting else 0.0
+	if _client_fill != null:
+		_client_fill.light_energy = 0.40 if waiting else 0.0
 	if not waiting:
 		_waiting_client_id = ""
 		if not _client_departing:
@@ -176,9 +181,11 @@ func play_client_arrival(client: ClientModel) -> void:
 	if not client_shadow.device_placed.is_connected(_reveal_phone):
 		client_shadow.device_placed.connect(_reveal_phone)
 	if _client_light != null:
-		_client_light.light_energy = 0.38
+		_client_light.light_energy = 0.25
 	if _client_key_light != null:
-		_client_key_light.light_energy = 1.35
+		_client_key_light.light_energy = 0.70
+	if _client_fill != null:
+		_client_fill.light_energy = 0.50
 	if crt_display != null:
 		crt_display.pulse_glitch(0.55)
 	var sfx := get_node_or_null("/root/Sfx")
@@ -196,6 +203,8 @@ func play_client_departure() -> void:
 		_client_light.light_energy = 0.0
 	if _client_key_light != null:
 		_client_key_light.light_energy = 0.0
+	if _client_fill != null:
+		_client_fill.light_energy = 0.0
 	get_tree().create_timer(1.7).timeout.connect(_finish_client_departure)
 
 
@@ -865,18 +874,29 @@ func _build_client_presence() -> void:
 	_client_light.light_energy = 0.0
 	_client_light.omni_range = 1.4
 	_client_light.shadow_enabled = false
+	_client_light.light_cull_mask = CLIENT_LAYER_BIT
 	add_child(_client_light)
 	_client_key_light = SpotLight3D.new()
 	_client_key_light.name = "ClientKey"
 	_client_key_light.position = Vector3(0.05, 1.85, 0.45)
-	_client_key_light.light_color = Color(0.82, 0.88, 0.95)
+	_client_key_light.light_color = Color(1.0, 0.93, 0.88)
 	_client_key_light.light_energy = 0.0
 	_client_key_light.spot_range = 3.2
 	_client_key_light.spot_angle = 28.0
 	_client_key_light.spot_attenuation = 0.9
 	_client_key_light.shadow_enabled = false
+	_client_key_light.light_cull_mask = CLIENT_LAYER_BIT
 	add_child(_client_key_light)
 	_client_key_light.look_at(Vector3(0.35, 1.48, -1.35), Vector3.UP)
+	_client_fill = OmniLight3D.new()
+	_client_fill.name = "ClientFill"
+	_client_fill.position = Vector3(0.35, 1.15, -0.25)
+	_client_fill.light_color = Color(1.0, 0.82, 0.80)
+	_client_fill.light_energy = 0.0
+	_client_fill.omni_range = 2.4
+	_client_fill.shadow_enabled = false
+	_client_fill.light_cull_mask = CLIENT_LAYER_BIT
+	add_child(_client_fill)
 	client_shadow.hide()
 	_build_upgrade_props()
 
@@ -935,6 +955,21 @@ func _build_upgrade_props() -> void:
 	)
 	agenda.visible = false
 	_upgrade_props["agenda"] = agenda
+
+
+## Los focos del taller iluminan todo menos al cliente. El cliente tiene su
+## propio juego de luces (clave, relleno y contorno) para que la cara se lea
+## sin quemarse con los focos del banco.
+func _exclude_room_lights_from_client() -> void:
+	var client_lights := ["ClientRim", "ClientKey", "ClientFill"]
+	_exclude_lights_recursive(self, client_lights)
+
+
+func _exclude_lights_recursive(node: Node, client_lights: Array) -> void:
+	for child in node.get_children():
+		if child is Light3D and not client_lights.has(str(child.name)):
+			(child as Light3D).light_cull_mask &= ~CLIENT_LAYER_BIT
+		_exclude_lights_recursive(child, client_lights)
 
 
 func _build_lights() -> void:

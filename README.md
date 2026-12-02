@@ -12,7 +12,7 @@ Roguelite de reparación de equipos en **3D PS1 / terror analógico**. Eres el �
 - **Diagnóstico por evidencias** y **plan de reparación**: inspección, ruta, pieza, ejecución y prueba.
 - **Rutas con coste, tiempo, riesgo y fiabilidad**; causas secundarias telegrafiadas y desbloqueables con microscopio.
 - **Clientes con presencia y paciencia**: El Dramático, La Influencer y El Rival, con diálogo, amenazas cómicas, calma, grabación y sabotaje.
-- **Clientes procedurales con cara**: cuerpo, pelo, ropa, ojos y boca texturizados; expresiones por tensión y horror cuando la paciencia se agota.
+- **Clientes procedurales con cara**: cuerpo, pelo, ropa, ojos y boca texturizados; expresiones por tensión y horror cuando la paciencia se agota, con planos cortos en la llegada y el horror.
 - **Reparaciones contextuales**: cada avería muestra su módulo (batería, puerto, cámara, botón, altavoz) y la soldadura tiene minijuego propio.
 - **Sustos de reparación**: la pantalla se enciende con una foto, se va la luz o aparece un susurro mientras trabajas.
 - **Campaña de 4 semanas** con una sola moneda (Fama), contratos semanales, notas S/A/B/C y desbloqueos por hitos.
@@ -107,11 +107,11 @@ También puedes abrir `project.godot` con Godot 4.7.2.
 ## Estructura
 
 ```
-src/core/       Lógica pura: run, economía, diagnóstico, reparación, plan, paciencia, campaña
+src/core/       Lógica pura: run, economía, diagnóstico, reparación, paciencia, campaña y ClientPresence
 src/entities/   Modelos de contenido, rutas, complicaciones y ContentDB
-src/config/     Datos de contenido y balance
+src/config/     Datos de contenido, balance y perfiles de ClientLooks
 src/systems/    GameSession, guardado y SFX
-scenes/3d/      Mundo procedural, texturas, shaders y minijuegos 3D
+scenes/3d/      Mundo procedural, texturas, shaders, minijuegos 3D y ClientActor/Body/Face
 scenes/screens/ Terminal CRT, taller, cierre de día y final
 scenes/main.gd  Escena 3D + capas de UI, feedback, postproceso e input del CRT
 tests/          gdUnit4
@@ -123,7 +123,7 @@ docs/           Arquitectura, gameplay y ADR
 
 - La **pantalla de gestión** del taller sigue siendo un overlay CRT sobre el mundo 3D; el menú ya es la terminal 3D. Llevar toda la gestión al monitor es el siguiente paso natural.
 - El arte 3D es procedural y todavía tiene aristas: modelos y animaciones se siguen puliendo.
-- El cliente ya tiene cara y expresiones procedurales, pero el cuerpo sigue siendo low-poly y las animaciones se pueden pulir.
+- Los clientes ya tienen cuerpo articulado, cara texturizada y expresiones por tensión; el pelo, las manos y algunos accesorios siguen siendo low-poly y se pulirán con capturas.
 - Android no verificado.
 - La UI usa una fuente del sistema; para distribuir hay que empaquetar una OFL.
 - La semana larga de 5 días y el final del edificio quedan para v0.5.

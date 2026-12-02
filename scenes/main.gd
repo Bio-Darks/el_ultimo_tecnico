@@ -64,6 +64,7 @@ var _post_material: ShaderMaterial
 var _terminal_post_active := false
 var _client_beat_token := 0
 var _horror_stage_played := false
+var _building_manifested := false
 
 
 func _ready() -> void:
@@ -339,6 +340,8 @@ func _clear_screen_host() -> void:
 
 func _on_new_run() -> void:
 	_hide_crt_menu()
+	_building_manifested = false
+	_horror_stage_played = false
 	GameSession.new_run()
 
 
@@ -447,6 +450,9 @@ func _on_state_changed() -> void:
 				_bench.set_client_tension(tension)
 			if ClientPresence.stage(tension, archetype) == "horror" and not _horror_stage_played:
 				_horror_stage_played = true
+				_play_client_horror_beat()
+			if GameSession.state.flags.has("building_arc") and not _building_manifested:
+				_building_manifested = true
 				_play_client_horror_beat()
 			if Patience.is_warning(patience, patience_max) and not _patience_warned:
 				_patience_warned = true

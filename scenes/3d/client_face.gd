@@ -18,7 +18,9 @@ const MOUTH_Y := 0.098
 var look: Dictionary = {}
 var _skin: Color
 var _skin_material: Material
+var _nose_material: Material
 var _lip_material: Material
+var _lip_lower_material: Material
 var _hair_material: Material
 var _dark_material: Material
 var _head: Node3D
@@ -52,14 +54,22 @@ var _saccade_timer := 0.0
 var _saccade := Vector2.ZERO
 var _rng := RandomNumberGenerator.new()
 var _head_snap := 0.0
+var _skin_normal_tint: Color
+var _skin_horror_tint: Color
 
 
 func build(profile: Dictionary) -> void:
 	look = profile.duplicate(true)
 	_rng.seed = int(look.get("seed", 1))
 	_skin = Color(str(look.get("skin", "b98a68")))
-	_skin_material = ProcTextures.make_material("skin", int(look.get("seed", 1)), _skin_bright())
+	_skin_normal_tint = _skin_bright()
+	_skin_horror_tint = _skin_bright().lerp(Color(0.60, 0.58, 0.54), 0.55).darkened(0.10)
+	_skin_material = ProcTextures.make_material("skin", int(look.get("seed", 1)), _skin_normal_tint)
+	_nose_material = ProcTextures.make_material(
+		"skin", int(look.get("seed", 1)) + 2, _skin_bright().darkened(0.04)
+	)
 	_lip_material = ProcTextures.make_color_material(_lip_color())
+	_lip_lower_material = ProcTextures.make_color_material(_lip_color().lightened(0.08))
 	_hair_material = ProcTextures.make_material(
 		"hair", int(look.get("seed", 1)) + 3, _hair_bright()
 	)
@@ -71,7 +81,9 @@ func build(profile: Dictionary) -> void:
 	_iris_horror_material = _eye_material(Color(0.62, 0.06, 0.04), 0.85)
 	_pupil_normal_material = _eye_material(Color(0.006, 0.005, 0.004), 0.0)
 	_pupil_horror_material = _eye_material(Color(0.92, 0.90, 0.78), 1.8)
-	_lid_material = ProcTextures.make_material("skin", int(look.get("seed", 1)) + 5, _skin_bright())
+	_lid_material = ProcTextures.make_material(
+		"skin", int(look.get("seed", 1)) + 5, _skin_normal_tint
+	)
 	_build_head()
 	_build_face_plane()
 	_build_ears()
@@ -285,13 +297,19 @@ func _build_ears() -> void:
 
 
 func _build_nose() -> void:
-	PropKit.box(_head, Vector3(0.022, 0.055, 0.018), Vector3(0.0, 0.150, 0.111), _skin_material)
-	PropKit.box(_head, Vector3(0.036, 0.022, 0.026), Vector3(0.0, 0.128, 0.115), _skin_material)
+	PropKit.box(_head, Vector3(0.020, 0.040, 0.016), Vector3(0.0, 0.158, 0.111), _nose_material)
+	PropKit.box(_head, Vector3(0.032, 0.018, 0.024), Vector3(0.0, 0.132, 0.115), _nose_material)
 	for side in [-1.0, 1.0]:
 		PropKit.box(
 			_head,
+			Vector3(0.010, 0.014, 0.018),
+			Vector3(side * 0.016, 0.130, 0.114),
+			_nose_material
+		)
+		PropKit.box(
+			_head,
 			Vector3(0.007, 0.005, 0.005),
-			Vector3(side * 0.011, 0.122, 0.127),
+			Vector3(side * 0.010, 0.124, 0.127),
 			ProcTextures.make_color_material(_skin.darkened(0.42))
 		)
 
@@ -616,6 +634,10 @@ func _set_horror_visual(active: bool) -> void:
 	_horror_active = active
 	if _face_quad == null:
 		return
+	var skin_tint := _skin_horror_tint if active else _skin_normal_tint
+	for material in [_skin_material, _nose_material, _lid_material]:
+		if material is ShaderMaterial:
+			(material as ShaderMaterial).set_shader_parameter("albedo_color", skin_tint)
 	_face_quad.material_override = _face_horror_material if active else _face_normal_material
 	_upper_lip.visible = not active
 	_lower_lip.visible = not active
